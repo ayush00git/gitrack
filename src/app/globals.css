@@ -1,0 +1,128 @@
+/*
+ * Primer owns colour, type and component styling. Tailwind is used only for our
+ * own layout, and its tokens point at Primer's CSS variables so both follow the
+ * active theme. Tailwind's reset is left out: Primer ships its own base styles.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--bgColor-default);
+  --color-subtle: var(--bgColor-muted);
+  --color-inset: var(--bgColor-inset);
+  --color-hover: var(--control-transparent-bgColor-hover);
+  --color-fg: var(--fgColor-default);
+  --color-fg-muted: var(--fgColor-muted);
+  --color-accent: var(--fgColor-accent);
+  --color-success: var(--fgColor-success);
+  --color-attention: var(--fgColor-attention);
+  --color-danger: var(--fgColor-danger);
+  --color-done: var(--fgColor-done);
+  --color-open: var(--fgColor-open);
+  --color-closed: var(--fgColor-closed);
+  --color-draft: var(--fgColor-draft);
+  --color-line: var(--borderColor-default);
+  --color-line-muted: var(--borderColor-muted);
+
+  --font-*: initial;
+  --font-sans: var(--fontStack-system);
+  --font-mono: var(--fontStack-monospace);
+
+  /* Primer's type scale: 12, 14, 16, 20 and 32px. */
+  --text-*: initial;
+  --text-xs: var(--base-text-size-xs);
+  --text-xs--line-height: 1.5;
+  --text-sm: var(--base-text-size-sm);
+  --text-sm--line-height: 1.5;
+  --text-base: var(--base-text-size-md);
+  --text-base--line-height: 1.5;
+  --text-lg: var(--base-text-size-lg);
+  --text-lg--line-height: 1.5;
+  --text-xl: var(--base-text-size-xl);
+  --text-xl--line-height: 1.25;
+
+  --radius-*: initial;
+  --radius-sm: var(--borderRadius-small);
+  --radius-md: var(--borderRadius-medium);
+  --radius-lg: var(--borderRadius-large);
+  --radius-full: var(--borderRadius-full);
+
+  --shadow-*: initial;
+
+  /* Primer's breakpoints. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 34rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 63.25rem;
+  --breakpoint-xl: 80rem;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    /* Lets `border` utilities work without Tailwind's reset. */
+    border: 0 solid var(--borderColor-default);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bgColor-default);
+    color: var(--fgColor-default);
+    font-family: var(--fontStack-system);
+    font-size: var(--base-text-size-sm);
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  dl,
+  dd {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  a {
+    color: var(--fgColor-accent);
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-outlineColor);
+    outline-offset: 2px;
+    border-radius: var(--borderRadius-small);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
