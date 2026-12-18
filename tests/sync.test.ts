@@ -5,6 +5,7 @@ import { FakeGitHub, json, makeIssue, makePull, makeRepo } from "./support/fake-
 import { getDb } from "@/db/client";
 import { issues, pullRequests, repos, syncStates, users } from "@/db/schema";
 import { getUserData } from "@/lib/data";
+import { saveTokens } from "@/lib/github/tokens";
 import { acquireLease, LeaseLostError, writeWithLease, type SyncRun } from "@/lib/sync/lease";
 import { runSync } from "@/lib/sync/run";
 
@@ -58,10 +59,36 @@ describe("first import", () => {
     github.pulls = [makePull(app, 2)];
     const seen: unknown[] = [];
     github.intercept = async ({ operation }) => {
-      if (operation === "Issues") seen.push(await getUserData(user.id, db).getSyncStatus());
+      if (operation === "ReposById") seen.push(await getUserData(user.id, db).getSyncStatus());
     };
     await sync();
-    expect(seen).toMatchObject([{ status: "running", isFirstImport: true, phase: "issues", progress: { done: 1, total: 2 } }]);
+    expect(seen).toMatchObject([{ status: "running", isFirstImport: true, phase: "finishing", progress: { done: 2, total: 2 } }]);
+  });
+
+  it("has the most recent items of every kind after the first page of each", async () => {
+    const dated = (index: number) => ({ updatedAt: new Date(Date.UTC(2026, 0, index)).toISOString() });
+    const numbers = Array.from({ length: 70 }, (_, index) => index + 1);
+    github.pulls = [
+      ...numbers.slice(0, 30).map((number) => makePull(app, number, dated(number))),
+      ...numbers.map((number) => makePull(lib, number, { ...merged, ...dated(number) })),
+    ];
+    github.issues = numbers.map((number) => makeIssue(app, number, dated(number)));
+    // Hold back every second page until the first ones are stored.
+    let seen: number[][] | undefined;
+    github.intercept = async ({ variables }) => {
+      if (!variables.after) return;
+      await vi.waitFor(async () => expect((await state())!.progressDone).toBeGreaterThanOrEqual(8 + 25 + 25));
+      seen ??= [
+        (await pulls()).filter((row) => row.state === "OPEN").map(({ number }) => number),
+        (await pulls()).filter((row) => row.state === "MERGED").map(({ number }) => number),
+        (await issueRows()).map(({ number }) => number),
+      ];
+    };
+    await sync();
+    const newest = (of: number, count: number) => numbers.slice(of - count, of);
+    expect(seen!.map((list) => list.sort((a, b) => a - b))).toEqual([newest(30, 8), newest(70, 25), newest(70, 25)]);
+    expect(await pulls()).toHaveLength(100);
+    expect(await issueRows()).toHaveLength(70);
   });
 
   it("follows cursors through every page", async () => {
@@ -268,6 +295,39 @@ describe("failures", () => {
     github.intercept = () => json({ message: "Bad credentials" }, { status: 401 });
     expect((await sync()).error).toEqual({ code: "auth", retryAt: null });
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(user.token);
+  });
+
+  it("renews an expiring token once for parallel requests", async () => {
+    await saveTokens(db, user.id, { accessToken: "old", expiresInSeconds: 60, refreshToken: "once" });
+    let renewals = 0;
+    const fetchFn: typeof fetch = async (url, init) => {
+      if (!String(url).includes("/login/oauth/")) return github.fetch(url, init);
+      renewals++;
+      // Still about to expire, so each later request has to renew again.
+      return json({ access_token: "new", expires_in: 60, refresh_token: `next-${renewals}` });
+    };
+    const inFlight = new Set<string>();
+    const guarded: typeof fetch = async (url, init) => {
+      const used = String(init?.body);
+      if (!used.includes("refresh_token=")) return fetchFn(url, init);
+      expect(inFlight.has(used)).toBe(false);
+      inFlight.add(used);
+      return fetchFn(url, init);
+    };
+    await runSync(db, await acquire(), { fetch: guarded, sleep: async () => undefined });
+    expect((await getUserData(user.id, db).getSyncStatus()).error).toBeNull();
+    expect(renewals).toBeGreaterThan(0);
+  });
+
+  it("stops the other fetches when one fails", async () => {
+    github.pulls = Array.from({ length: 200 }, (_, index) => makePull(app, index + 1));
+    github.intercept = ({ operation }) =>
+      operation === "Issues" ? json({ message: "slow down" }, { status: 403, headers: { "retry-after": "60" } }) : undefined;
+    expect((await sync()).error?.code).toBe("rate_limit");
+    expect(github.searches("OpenPullRequests").length).toBeLessThan(4);
+    const calls = github.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(github.calls).toHaveLength(calls);
   });
 
   it("refuses a token of another account", async () => {

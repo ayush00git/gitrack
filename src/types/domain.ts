@@ -154,7 +154,7 @@ export type PaletteEntry =
 /* Sync ------------------------------------------------------------------- */
 
 export type SyncStatusValue = "idle" | "running" | "error";
-export type SyncPhase = "pull_requests" | "issues" | "finishing";
+export type SyncPhase = "fetching" | "finishing";
 
 export type SyncErrorCode =
   /** Token expired or revoked: the user must sign in again. */

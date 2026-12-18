@@ -7,8 +7,6 @@ import { queryKeys } from "@/lib/query/keys";
 import { isAutoSyncDue } from "@/lib/sync/auto-sync";
 import type { SyncStatus } from "@/types/domain";
 
-const FIRST_IMPORT_REFRESH_MS = 4_000;
-
 /** Starts a sync when the data is stale: on page load and when the user comes back to the tab. */
 export function useAutoSync(hasStatus: boolean) {
   const queryClient = useQueryClient();
@@ -33,7 +31,7 @@ export function useAutoSync(hasStatus: boolean) {
   }, [hasStatus, mutate, queryClient]);
 }
 
-/** Reloads page data when a sync ends, and every few seconds while the first import fills it. */
+/** Reloads page data when a sync ends, and after every page while the first import fills it. */
 export function useRefreshAfterSync(status: SyncStatus | undefined) {
   const queryClient = useQueryClient();
   const previous = useRef<SyncStatus>(undefined);
@@ -49,13 +47,9 @@ export function useRefreshAfterSync(status: SyncStatus | undefined) {
     }
   }, [status, queryClient]);
 
-  const isImporting = status?.status === "running" && status.isFirstImport;
+  // While the first import runs, each stored page shows up as soon as the count moves.
+  const imported = status?.status === "running" && status.isFirstImport ? status.progress.done : 0;
   useEffect(() => {
-    if (!isImporting) return;
-    const timer = setInterval(
-      () => void queryClient.invalidateQueries({ queryKey: queryKeys.data }, { cancelRefetch: false }),
-      FIRST_IMPORT_REFRESH_MS,
-    );
-    return () => clearInterval(timer);
-  }, [isImporting, queryClient]);
+    if (imported > 0) void queryClient.invalidateQueries({ queryKey: queryKeys.data }, { cancelRefetch: false });
+  }, [imported, queryClient]);
 }

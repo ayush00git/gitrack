@@ -114,7 +114,8 @@ export class FakeGitHub {
   }
 
   private page({ search = "", first = 0, after }: FakeCall["variables"]) {
-    const matches = this.find(search);
+    const matches = [...this.find(search)];
+    if (search.includes("sort:updated-desc")) matches.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     const start = Number(after ?? 0);
     const reachable = matches.slice(0, 1_000);
     const end = start + first;

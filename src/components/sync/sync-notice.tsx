@@ -53,8 +53,9 @@ function ImportProgress({ status }: { status: SyncStatus }) {
   const percent = total === null ? 0 : total === 0 ? 100 : Math.round((done / total) * 100);
   return (
     <section aria-label="First import" className="mb-6">
-      <p className="text-sm font-semibold">Importing your pull requests and issues</p>
-      <p className="mb-2 text-sm text-fg-muted">{text}. You can look around while it runs.</p>
+      <p className="mb-2 text-sm text-fg-muted">
+        <span className="font-semibold text-fg">Importing, newest first.</span> {text}. You can use gitrack meanwhile.
+      </p>
       <ProgressBar progress={percent} barSize="small" aria-label="Import progress" aria-valuetext={text} />
     </section>
   );

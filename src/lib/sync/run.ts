@@ -57,6 +57,28 @@ interface SyncContext {
   viewerId: number;
   /** Items GitHub returned incomplete, or not at all. */
   incomplete: number;
+  /** One of the parallel fetches failed, so the others should end after their current page. */
+  isStopped: boolean;
+}
+
+/** Waits for all tasks to end, even after one fails, so nothing keeps running behind a failed sync. */
+async function allOrStop(context: SyncContext, tasks: Promise<void>[]): Promise<void> {
+  const results = await Promise.allSettled(
+    tasks.map((task) =>
+      task.catch((error: unknown) => {
+        context.isStopped = true;
+        throw error;
+      }),
+    ),
+  );
+  const failures = results.filter((result) => result.status === "rejected").map(({ reason }) => reason as unknown);
+  if (failures.length === 0) return;
+  // A lost lease explains every other failure. After that, GitHub's answer says more than ours.
+  throw (
+    failures.find((error) => error instanceof LeaseLostError) ??
+    failures.find((error) => error instanceof GitHubError) ??
+    failures[0]
+  );
 }
 
 /** Logins can be renamed, so the search always uses the current one. */
@@ -153,61 +175,73 @@ async function importEverything(context: SyncContext, login: string) {
   const allIssues = `author:${login} is:issue is:public${changed}`;
   const openIssues = `author:${login} is:issue is:public is:open`;
 
-  const { data: counts } = await client.query<CountsResult>(queries.COUNTS_QUERY, {
-    openPulls,
-    closedPulls,
-    issues: allIssues,
-    openIssues,
-  });
-  const progressTotal = counts.openPulls.issueCount + counts.closedPulls.issueCount + counts.issues.issueCount;
-  await writeWithLease(db, run, null, { progressTotal });
-
-  // Open first: a PR that closes in between is then picked up by the search for closed ones.
+  const isFirstImport = since === null;
   const seen = new Set<string>();
-  const openPages = searchAll<OpenPullRequestNode>(client, {
-    query: queries.OPEN_PULL_REQUESTS_QUERY,
-    search: openPulls,
-    pageSize: OPEN_PAGE_SIZE,
-  });
-  for await (const { nodes, incomplete } of openPages) {
-    context.incomplete += incomplete;
-    for (const { id } of nodes) seen.add(id);
-    await savePullRequests(context, nodes, (node) => toOpenPullRequestRow(node, viewerId), nodes.length);
-  }
-  const closedPages = searchAll<PullRequestNode>(client, {
-    query: queries.PULL_REQUESTS_QUERY,
-    search: closedPulls,
-    pageSize: PAGE_SIZE,
-  });
-  for await (const { nodes, incomplete } of closedPages) {
-    context.incomplete += incomplete;
-    await savePullRequests(context, nodes, toPullRequestRow, nodes.length);
+  let openIssuesOnGitHub = 0;
+
+  async function fetchTotals() {
+    const { data: counts } = await client.query<CountsResult>(queries.COUNTS_QUERY, {
+      openPulls,
+      closedPulls,
+      issues: allIssues,
+      openIssues,
+    });
+    openIssuesOnGitHub = counts.openIssues.issueCount;
+    const progressTotal = counts.openPulls.issueCount + counts.closedPulls.issueCount + counts.issues.issueCount;
+    await writeWithLease(db, run, null, { progressTotal });
   }
 
-  await enterPhase(db, run, "issues");
-  const issuePages = searchAll<IssueNode>(client, { query: queries.ISSUES_QUERY, search: allIssues, pageSize: PAGE_SIZE });
-  for await (const { nodes, incomplete } of issuePages) {
-    context.incomplete += incomplete;
-    await saveIssues(context, nodes, nodes.length);
+  async function fetchPages<T>(
+    query: string,
+    search: string,
+    pageSize: number,
+    firstPageSize: number,
+    save: (nodes: T[]) => Promise<void>,
+  ) {
+    const options = { query, search, pageSize, firstPageSize: isFirstImport ? firstPageSize : undefined };
+    for await (const { nodes, incomplete } of searchAll<T>(client, options)) {
+      context.incomplete += incomplete;
+      await save(nodes);
+      if (context.isStopped) return;
+    }
   }
+
+  // All at once, so the newest of everything is there within seconds. A PR that closes
+  // in between can be missed by both searches; the next sync covers this period again.
+  await allOrStop(context, [
+    fetchTotals(),
+    fetchPages<OpenPullRequestNode>(queries.OPEN_PULL_REQUESTS_QUERY, openPulls, OPEN_PAGE_SIZE, 8, async (nodes) => {
+      for (const { id } of nodes) seen.add(id);
+      await savePullRequests(context, nodes, (node) => toOpenPullRequestRow(node, viewerId), nodes.length);
+    }),
+    fetchPages<PullRequestNode>(queries.PULL_REQUESTS_QUERY, closedPulls, PAGE_SIZE, 25, (nodes) =>
+      savePullRequests(context, nodes, toPullRequestRow, nodes.length),
+    ),
+    fetchPages<IssueNode>(queries.ISSUES_QUERY, allIssues, PAGE_SIZE, 25, (nodes) =>
+      saveIssues(context, nodes, nodes.length),
+    ),
+  ]);
 
   await enterPhase(db, run, "finishing");
   // Repos first, so that the items of a deleted repo aren't looked up one by one.
   await refreshRepos(context);
   await checkMissingPullRequests(context, seen);
-  await checkOpenIssues(context, counts.openIssues.issueCount);
+  await checkOpenIssues(context, openIssuesOnGitHub);
 }
 
 /** Runs a sync that acquireLease() started. Never throws: the outcome is in sync_states. */
 export async function runSync(db: Database, run: SyncRun, dependencies: SyncDependencies = {}): Promise<void> {
   const stopHeartbeat = startHeartbeat(db, run);
   try {
-    const client = createGitHubClient({
-      ...dependencies,
-      getToken: () => getAccessToken(db, run.userId, dependencies.fetch),
-    });
+    // Refresh tokens work once, so parallel requests must share a renewal.
+    let pendingToken: Promise<string> | null = null;
+    const getToken = () =>
+      (pendingToken ??= getAccessToken(db, run.userId, dependencies.fetch).finally(() => {
+        pendingToken = null;
+      }));
+    const client = createGitHubClient({ ...dependencies, getToken });
     const { viewerId, login } = await refreshViewer({ db, client, run });
-    const context: SyncContext = { db, client, run, viewerId, incomplete: 0 };
+    const context: SyncContext = { db, client, run, viewerId, incomplete: 0, isStopped: false };
     await importEverything(context, login);
 
     const unavailable = await countNewlyUnavailable(db, run);

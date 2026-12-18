@@ -17,6 +17,8 @@ interface SearchOptions {
   query: string;
   search: string;
   pageSize: number;
+  /** A smaller first page gets the newest results on screen sooner. */
+  firstPageSize?: number;
 }
 
 /** Limits on `created`, in whole seconds, both inclusive. */
@@ -39,8 +41,10 @@ const seconds = (ms: number) => Math.floor(ms / 1000) * 1000;
 const isoSeconds = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
 
 /**
- * Every result of a search, page by page. A search over GitHub's limit is split by
- * creation date until each part fits; anything that still can't be read is counted.
+ * Every result of a search, page by page, most recently updated first. An item that is
+ * updated meanwhile moves to the front, so pages can repeat items but never skip one.
+ * A search over GitHub's limit is split by creation date, newest part first, until each
+ * part fits; anything that still can't be read is counted.
  */
 export async function* searchAll<T>(
   client: GitHubClient,
@@ -50,14 +54,15 @@ export async function* searchAll<T>(
   const search = range
     ? `${options.search} created:${isoSeconds(range.from)}..${isoSeconds(range.to)}`
     : options.search;
-  let first = options.pageSize;
+  let first = options.firstPageSize ?? options.pageSize;
+  let maxPageSize = options.pageSize;
   let after: string | null = null;
   let received = 0;
 
   for (;;) {
     const result: Awaited<ReturnType<typeof client.query<SearchResult<T>>>> = await client.query<SearchResult<T>>(
       options.query,
-      { search: `${search} sort:created-asc`, first, after },
+      { search: `${search} sort:updated-desc`, first, after },
     );
     const { issueCount, pageInfo, nodes } = result.data.search;
 
@@ -65,14 +70,15 @@ export async function* searchAll<T>(
       const { from, to } = range ?? { from: EARLIEST, to: seconds(Date.now() + DAY_MS) };
       if (from < to) {
         const middle = seconds((from + to) / 2);
-        yield* searchAll<T>(client, options, { from, to: middle });
         yield* searchAll<T>(client, options, { from: middle + 1000, to });
+        yield* searchAll<T>(client, { ...options, firstPageSize: undefined }, { from, to: middle });
         return;
       }
     }
 
     // Stay with a page size that GitHub managed, instead of timing out again on every page.
-    first = result.first ?? first;
+    if (result.first !== null && result.first < first) maxPageSize = result.first;
+    first = maxPageSize;
     const entries = nodes ?? [];
     received += entries.length;
     const failed = failedIndexes(result.errors, ["search", "nodes"]);

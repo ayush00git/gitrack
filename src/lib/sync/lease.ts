@@ -59,7 +59,7 @@ export async function acquireLease(db: Database, userId: string, reason: SyncRea
     runId: crypto.randomUUID(),
     heartbeatAt: sql`now()`,
     lastAttemptAt: sql`now()`,
-    phase: "pull_requests" as const,
+    phase: "fetching" as const,
     progressDone: 0,
     progressTotal: null,
     errorCode: null,
