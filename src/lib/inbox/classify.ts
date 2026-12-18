@@ -8,7 +8,6 @@ export type ReasonCode =
   | "checks_failing"
   | "rereview_needed"
   | "unanswered_activity"
-  | "bot_activity"
   | "approved"
   | "awaiting_review"
   | "checks_pending"
@@ -44,10 +43,9 @@ export interface Classification {
  *  4. rereview_needed: changes were requested and the author has pushed or
  *     replied since. GitHub keeps the PR blocked until that reviewer looks
  *     again, so the author still has to ask.
- *  5. unanswered_activity: a person spoke last. It may only need a short
- *     reply, and it doesn't block the merge by itself.
- *  6. bot_activity: a bot spoke last. Some projects review through bots, so it
- *     counts, but nobody is waiting for a reply.
+ *  5. unanswered_activity: someone else spoke last, bots included, because some
+ *     projects review through them. It may only need a short reply, and it
+ *     doesn't block the merge by itself.
  *
  * With no problems, the PR is waiting on others: approved, or awaiting review.
  *
@@ -122,13 +120,11 @@ function unansweredReason(pr: OpenPullRequest): Reason | null {
 
   const action = activity.kind === "review" ? "reviewed" : "commented";
   const who = actorName(activity.by, activity.isBot);
-  const isBot = activity.isBot || (activity.by?.endsWith("[bot]") ?? false);
-  const code = isBot ? "bot_activity" : "unanswered_activity";
   if (pr.ownActivityAt === null) {
-    return { code, text: `${who} ${action}, and you haven't replied yet` };
+    return { code: "unanswered_activity", text: `${who} ${action}, and you haven't replied yet` };
   }
   if (!isAfter(activity.at, pr.ownActivityAt)) return null;
-  return { code, text: `${who} ${action} after your last update` };
+  return { code: "unanswered_activity", text: `${who} ${action} after your last update` };
 }
 
 /**
