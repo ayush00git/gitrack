@@ -74,7 +74,10 @@ export interface OpenPullRequest extends PullRequest {
   changesRequestedAt: string | null;
   /** Last push, comment or review by the PR's author. */
   ownActivityAt: string | null;
-  /** Newest comment or review by anyone else. */
+  /**
+   * Newest comment or review by anyone else. The approval itself is left out: it
+   * shows in reviewState and needs no reply. Inline comments left with it count.
+   */
   otherActivity: OtherActivity | null;
 }
 

@@ -111,7 +111,7 @@ export const pullRequests = pgTable(
     changesRequestedAt: at("changes_requested_at"),
     /** When the author last pushed, commented or reviewed. */
     ownActivityAt: at("own_activity_at"),
-    /** The newest comment or review by anyone other than the author. */
+    /** The newest comment or non-approving review by anyone other than the author. */
     otherActivityAt: at("other_activity_at"),
     otherActivityBy: text("other_activity_by"),
     otherActivityIsBot: boolean("other_activity_is_bot"),
