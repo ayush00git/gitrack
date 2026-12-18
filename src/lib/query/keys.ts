@@ -6,8 +6,8 @@ export const queryKeys = {
   inbox: ["data", "inbox"] as const,
   pulls: (query: PullRequestQuery) => ["data", "pulls", query] as const,
   issues: (query: IssueQuery) => ["data", "issues", query] as const,
-  /** The latest merges, in one repo or in all of them. */
-  merged: (repo?: string) => ["data", "merged", repo ?? null] as const,
+  /** The latest merges in one repo. */
+  merged: (repo: string) => ["data", "merged", repo] as const,
   contributedRepos: ["data", "contributed-repos"] as const,
   repository: (name: string) => ["data", "repository", name.toLowerCase()] as const,
   repoNames: ["data", "repo-names"] as const,

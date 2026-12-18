@@ -17,8 +17,7 @@ const CARD_HEIGHT = 340;
 const DELAY_MS = 180;
 
 interface MergedPeekProps {
-  /** Leave out for all chosen repos. */
-  repo?: string;
+  repo: string;
   /** How many there are, which is known before they are loaded. */
   total: number;
   /** The link or button to point at. */
@@ -99,7 +98,7 @@ function PeekCard({ repo, total }: Pick<MergedPeekProps, "repo" | "total">) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{item.title}</span>
                     <span className="block truncate text-xs text-fg-muted">
-                      {!repo && `${item.repo.nameWithOwner} `}#{item.number}, <TimeAgo date={item.mergedAt ?? item.updatedAt} />
+                      #{item.number}, <TimeAgo date={item.mergedAt ?? item.updatedAt} />
                     </span>
                   </span>
                 </a>
@@ -116,11 +115,11 @@ function PeekCard({ repo, total }: Pick<MergedPeekProps, "repo" | "total">) {
   }
   return (
     <section
-      aria-label={repo ? `Merged in ${repo}` : "Merged lately"}
-      className="peek block-merged rounded-block p-3 text-left text-base font-normal tracking-normal whitespace-normal"
+      aria-label={`Merged in ${repo}`}
+      className="peek block-merged rounded-block p-3"
     >
       <p className="mb-1 truncate px-2 text-sm text-fg-muted">
-        {repo ? `Merged in ${repo}` : "Merged lately"}
+        Merged in {repo}
       </p>
       {content}
       {hidden > 0 && <p className="mt-1 px-2 text-sm text-fg-muted">and {hidden.toLocaleString("en")} more</p>}
