@@ -1,8 +1,28 @@
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import type { Metadata } from "next";
-import { PageTitle } from "@/components/ui/page-title";
+import { redirect } from "next/navigation";
+import { PullRequestList } from "@/components/lists/pull-request-list";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { getUserData } from "@/lib/data";
+import { type PageSearchParams, parsePullRequestQuery, toUrlSearchParams } from "@/lib/filters/url-state";
+import { queryKeys } from "@/lib/query/keys";
 
 export const metadata: Metadata = { title: "Pull requests" };
 
-export default function Page() {
-  return <PageTitle>Pull requests</PageTitle>;
+export default async function Page({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+
+  const query = parsePullRequestQuery(toUrlSearchParams(await searchParams));
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery({
+    queryKey: queryKeys.pulls(query),
+    queryFn: () => getUserData(user.id).listPullRequests(query),
+  });
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <PullRequestList query={query} />
+    </HydrationBoundary>
+  );
 }
