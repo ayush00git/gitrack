@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createUser, type TestUser } from "./support/db";
+import { allowFullHistory, createUser, type TestUser } from "./support/db";
 import { FakeGitHub, json, makeIssue, makePull, makeRepo } from "./support/fake-github";
 import { getDb } from "@/db/client";
 import { issues, pullRequests, repos, syncStates, users } from "@/db/schema";
@@ -20,6 +20,7 @@ const merged = { state: "MERGED", closedAt: "2026-02-01T00:00:00Z", mergedAt: "2
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   user = await createUser();
+  await allowFullHistory(user.id);
   github = new FakeGitHub(user);
   github.repos = [app, lib];
 });
@@ -123,6 +124,88 @@ describe("first import", () => {
     await sync();
     expect(await pulls()).toHaveLength(1);
     expect(await db.select({ login: users.login }).from(users).where(eq(users.id, user.id))).toEqual([{ login: "renamed" }]);
+  });
+});
+
+describe("history limit", () => {
+  const recent = () => ({ updatedAt: new Date(Date.now() - 86_400_000).toISOString() });
+  const counts = async () => {
+    const data = getUserData(user.id, db);
+    const query = { sort: "updated-desc", page: 1 } as const;
+    const pullList = await data.listPullRequests({ ...query, state: "OPEN" });
+    const issueList = await data.listIssues({ ...query, state: "OPEN" });
+    return {
+      pulls: pullList.counts,
+      issues: issueList.counts,
+      inbox: (await data.listOpenPullRequests()).length,
+      merged: (await data.listRecentlyMerged(10)).length,
+      repos: (await data.listRepositories({ sort: "name-asc", page: 1 })).total,
+      names: await data.listRepoNames(),
+      palette: (await data.listPaletteEntries()).length,
+      old: (await data.getRepository("acme/lib")) !== null,
+    };
+  };
+  const RECENT = {
+    pulls: { OPEN: 1, MERGED: 1, CLOSED: 0 }, issues: { OPEN: 1, CLOSED: 0 },
+    inbox: 1, merged: 1, repos: 1, names: ["acme/app"], palette: 4, old: false,
+  };
+  const ALL = {
+    pulls: { OPEN: 2, MERGED: 2, CLOSED: 0 }, issues: { OPEN: 2, CLOSED: 0 },
+    inbox: 2, merged: 2, repos: 2, names: ["acme/app", "acme/lib"], palette: 8, old: true,
+  };
+
+  beforeEach(async () => {
+    // A new user, whose first import sets the limit.
+    user = await createUser();
+    github = new FakeGitHub(user);
+    github.repos = [app, lib];
+    github.pulls = [makePull(app, 1, recent()), makePull(lib, 2), makePull(app, 3, { ...merged, ...recent() }), makePull(lib, 4, merged)];
+    github.issues = [makeIssue(app, 5, recent()), makeIssue(lib, 6)];
+  });
+
+  it("imports only the last three months", async () => {
+    const status = await sync();
+    expect(status).toMatchObject({ isFirstImport: false, isLoadingOlder: false, progress: { done: 3, total: 3 }, warnings: [] });
+    expect(Math.round((Date.now() - Date.parse(status.historySince!)) / 86_400_000)).toBeGreaterThanOrEqual(89);
+    expect([(await pulls()).length, (await issueRows()).length]).toEqual([2, 1]);
+    expect(await counts()).toEqual(RECENT);
+  });
+
+  it("fetches the rest on request, and keeps it up to date from then on", async () => {
+    await sync();
+    const run = await acquireLease(db, user.id, "older");
+    expect(await getUserData(user.id, db).getSyncStatus()).toMatchObject({ historySince: null, isLoadingOlder: true, isFirstImport: false });
+    await runSync(db, run!, { fetch: github.fetch });
+    expect(await counts()).toEqual(ALL);
+    expect(await getUserData(user.id, db).getSyncStatus()).toMatchObject({ historySince: null, isLoadingOlder: false });
+
+    github.calls = [];
+    await sync();
+    expect(github.searches("OpenPullRequests")[0]).not.toContain("updated:");
+    expect(github.searches("PullRequests")[0]).toContain("updated:");
+    expect(await counts()).toEqual(ALL);
+  });
+
+  it("continues with the next sync when fetching the rest fails", async () => {
+    await sync();
+    github.intercept = ({ operation }) => (operation === "Issues" ? new Response("", { status: 502 }) : undefined);
+    const run = await acquireLease(db, user.id, "older");
+    await runSync(db, run!, { fetch: github.fetch, sleep: async () => undefined });
+    expect(await getUserData(user.id, db).getSyncStatus()).toMatchObject({ status: "error", isLoadingOlder: true });
+    github.intercept = () => undefined;
+    expect(await sync()).toMatchObject({ status: "idle", isLoadingOlder: false });
+    expect(await counts()).toEqual(ALL);
+  });
+
+  it("hides older rows that are already stored, without looking them up", async () => {
+    await db.insert(syncStates).values({ userId: user.id });
+    await sync();
+    await db.update(syncStates).set({ historySince: sql`now() - interval '3 months'` }).where(eq(syncStates.userId, user.id));
+    expect(await counts()).toEqual(RECENT);
+    github.calls = [];
+    expect((await sync()).warnings).toEqual([]);
+    expect(github.calls.filter(({ operation }) => ["PullRequestsById", "IssuesById"].includes(operation))).toEqual([]);
+    expect(await pulls()).toHaveLength(4);
   });
 });
 

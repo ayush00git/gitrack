@@ -8,6 +8,7 @@ import { GroupSection } from "@/components/inbox/inbox-section";
 import { AvailabilityNote } from "@/components/lists/item-meta";
 import { IssueRow, PullRequestRow } from "@/components/lists/item-rows";
 import { ItemList } from "@/components/ui/item-row";
+import { OlderItems } from "@/components/sync/older-items";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { PageTitle } from "@/components/ui/page-title";
 import { Section } from "@/components/ui/section";
@@ -51,6 +52,7 @@ export function RepositoryView({ name }: { name: string }) {
       <RepositoryBreadcrumb />
       <PageTitle>{name}</PageTitle>
       {content}
+      <OlderItems />
     </>
   );
 }
@@ -144,6 +146,7 @@ function Overview({ overview }: { overview: RepositoryOverview }) {
           )}
         </div>
       </div>
+      <OlderItems />
     </>
   );
 }

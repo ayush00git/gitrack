@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { createUser, type TestUser } from "./support/db";
+import { allowFullHistory, createUser, type TestUser } from "./support/db";
 import { FakeGitHub, makeIssue, makePull, makeRepo } from "./support/fake-github";
 import { getDb } from "@/db/client";
 import { githubTokens, issues, pullRequests, repos, syncStates, users } from "@/db/schema";
@@ -38,6 +38,8 @@ async function countRows(user: TestUser) {
 beforeEach(async () => {
   alice = await createUser();
   bob = await createUser();
+  await allowFullHistory(alice.id);
+  await allowFullHistory(bob.id);
   await seed(alice);
   await seed(bob);
 });

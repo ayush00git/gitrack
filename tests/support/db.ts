@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { getDb } from "@/db/client";
-import { users } from "@/db/schema";
+import { syncStates, users } from "@/db/schema";
 import { saveTokens } from "@/lib/github/tokens";
 
 export interface TestUser {
@@ -8,6 +8,11 @@ export interface TestUser {
   githubId: number;
   login: string;
   token: string;
+}
+
+/** Lifts the 3-month limit, so that tests can use fixed dates. */
+export async function allowFullHistory(userId: string): Promise<void> {
+  await getDb().insert(syncStates).values({ userId });
 }
 
 /** Every test gets its own user, so tests can share one database. */

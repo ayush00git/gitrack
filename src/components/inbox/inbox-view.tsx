@@ -2,6 +2,7 @@
 
 import { GitPullRequestIcon } from "@primer/octicons-react";
 import { useQuery } from "@tanstack/react-query";
+import { OlderItems } from "@/components/sync/older-items";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { apiFetch } from "@/lib/api/client";
 import { groupInbox } from "@/lib/inbox/group";
@@ -41,25 +42,31 @@ export function InboxView() {
         The first import didn&apos;t finish. Refresh to try again.
       </EmptyState>
     ) : (
-      <EmptyState icon={GitPullRequestIcon} title="Nothing here yet">
-        Pull requests and issues you open in public repositories appear here.
-      </EmptyState>
+      <>
+        <EmptyState icon={GitPullRequestIcon} title="Nothing here yet">
+          Pull requests and issues you open in public repositories appear here.
+        </EmptyState>
+        <OlderItems />
+      </>
     );
   }
 
   return (
-    <InboxLayout aside={<InboxAside {...aside} />}>
-      <GroupSection
-        group="needs_you"
-        items={groups.needs_you}
-        emptyText={isIncomplete ? "Nothing so far." : "Nothing needs you right now."}
-      />
-      <GroupSection
-        group="waiting"
-        items={groups.waiting}
-        emptyText={isIncomplete ? "Nothing so far." : "You're not waiting on anyone."}
-      />
-      {groups.draft.length > 0 && <GroupSection group="draft" items={groups.draft} />}
-    </InboxLayout>
+    <>
+      <InboxLayout aside={<InboxAside {...aside} />}>
+        <GroupSection
+          group="needs_you"
+          items={groups.needs_you}
+          emptyText={isIncomplete ? "Nothing so far." : "Nothing needs you right now."}
+        />
+        <GroupSection
+          group="waiting"
+          items={groups.waiting}
+          emptyText={isIncomplete ? "Nothing so far." : "You're not waiting on anyone."}
+        />
+        {groups.draft.length > 0 && <GroupSection group="draft" items={groups.draft} />}
+      </InboxLayout>
+      <OlderItems />
+    </>
   );
 }

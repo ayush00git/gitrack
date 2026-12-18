@@ -10,7 +10,7 @@ gitrack is read-only: it never changes anything on GitHub. It isn't affiliated w
 - **Pull requests, Issues and Repositories:** everything you've opened, with search, filters and sorting kept in the URL, so you can bookmark a view.
 - **A page per repository:** all your open work there, what was merged or closed, and your issues.
 - **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
-- **Sync:** imports everything the first time, newest first, so you can start right away. After that, it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
+- **Sync:** imports the last 3 months the first time, newest first, so you can start right away. **Load older items**, at the end of every list, fetches the rest. After that, it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
 
 ## Setup
 
@@ -105,6 +105,7 @@ Pages read only from PostgreSQL. A sync copies data from GitHub's GraphQL API in
 
 ## Known limits
 
+- **Three months by default.** Anything last updated more than three months before your first import is left out, open pull requests included, until you choose **Load older items**.
 - **Public repositories only.** Reading private ones would take GitHub's `repo` scope, which includes write access.
 - **Push times are estimates.** GitHub doesn't expose them, so gitrack uses commit dates. If you push a commit you made long before, a pull request can stay under "Needs you" until you reply or push something newer.
 - **Conflicts can show up late.** GitHub works them out in the background. Until it has, gitrack reports nothing rather than guessing.

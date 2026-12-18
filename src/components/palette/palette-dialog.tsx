@@ -137,7 +137,10 @@ export function PaletteDialog({ onClose }: { onClose: () => void }) {
     if (items.length === 0) {
       let text = "Pull requests, issues and repositories show up here once you have some.";
       if (sync.data?.isFirstImport) text = "Your pull requests and issues aren't imported yet.";
-      else if (isSearching) text = "Nothing matches. Try fewer words, a repository name or a number like #123.";
+      else if (isSearching) {
+        text = "Nothing matches. Try fewer words, a repository name or a number like #123.";
+        if (sync.data?.historySince) text += " Older items can be loaded at the end of any list.";
+      }
       return <p className="p-6 text-center text-fg-muted">{text}</p>;
     }
     return (

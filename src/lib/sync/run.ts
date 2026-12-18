@@ -141,7 +141,7 @@ async function refreshRepos(context: SyncContext) {
 /** PRs we hold as open that the open search left out were closed, deleted or hidden, or the search lags. */
 async function checkMissingPullRequests(context: SyncContext, seen: ReadonlySet<string>) {
   const { db, client, run, viewerId } = context;
-  const ids = await listOpenItemIds(db, pullRequests, run.userId, seen);
+  const ids = await listOpenItemIds(db, pullRequests, run, seen);
   const batches = lookUp<OpenPullRequestNode>(client, queries.PULL_REQUESTS_BY_ID_QUERY, ids, OPEN_PAGE_SIZE);
   for await (const { found, gone, inconclusive } of batches) {
     context.incomplete += inconclusive;
@@ -156,8 +156,8 @@ async function checkMissingPullRequests(context: SyncContext, seen: ReadonlySet<
  */
 async function checkOpenIssues(context: SyncContext, openOnGitHub: number) {
   const { db, client, run } = context;
-  if ((await countOpenIssues(db, run.userId)) === openOnGitHub) return;
-  const ids = await listOpenItemIds(db, issues, run.userId);
+  if ((await countOpenIssues(db, run)) === openOnGitHub) return;
+  const ids = await listOpenItemIds(db, issues, run);
   for await (const { found, gone, inconclusive } of lookUp<IssueNode>(client, queries.ISSUES_BY_ID_QUERY, ids, PAGE_SIZE)) {
     context.incomplete += inconclusive;
     await saveIssues(context, found);
@@ -169,13 +169,15 @@ async function importEverything(context: SyncContext, login: string) {
   const { db, client, run, viewerId } = context;
   const since = run.syncedThrough && new Date(run.syncedThrough.getTime() - OVERLAP_MS);
   // Open PRs are always fetched in full: checks and conflicts change without touching updatedAt.
-  const changed = since ? ` updated:>=${since.toISOString().slice(0, 19)}Z` : "";
-  const openPulls = `author:${login} is:pr is:public is:open`;
+  const updatedSince = (date: Date | null) => (date ? ` updated:>=${date.toISOString().slice(0, 19)}Z` : "");
+  const limit = updatedSince(run.historySince);
+  const changed = since ? updatedSince(since) : limit;
+  const openPulls = `author:${login} is:pr is:public is:open${limit}`;
   const closedPulls = `author:${login} is:pr is:public is:closed${changed}`;
   const allIssues = `author:${login} is:issue is:public${changed}`;
-  const openIssues = `author:${login} is:issue is:public is:open`;
+  const openIssues = `author:${login} is:issue is:public is:open${limit}`;
 
-  const isFirstImport = since === null;
+  const isFullImport = since === null;
   const seen = new Set<string>();
   let openIssuesOnGitHub = 0;
 
@@ -198,7 +200,7 @@ async function importEverything(context: SyncContext, login: string) {
     firstPageSize: number,
     save: (nodes: T[]) => Promise<void>,
   ) {
-    const options = { query, search, pageSize, firstPageSize: isFirstImport ? firstPageSize : undefined };
+    const options = { query, search, pageSize, firstPageSize: isFullImport ? firstPageSize : undefined };
     for await (const { nodes, incomplete } of searchAll<T>(client, options)) {
       context.incomplete += incomplete;
       await save(nodes);

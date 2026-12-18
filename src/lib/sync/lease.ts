@@ -1,14 +1,15 @@
 import "server-only";
 import { and, eq, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { AUTO_SYNC_AFTER_MS, STALE_HEARTBEAT_SECONDS } from "./constants";
+import { AUTO_SYNC_AFTER_MS, DEFAULT_HISTORY_MONTHS, STALE_HEARTBEAT_SECONDS } from "./constants";
 import type { Database } from "@/db/client";
 import { syncStates, users } from "@/db/schema";
 import type { GitHubError } from "@/lib/github/errors";
 import type { SyncPhase, SyncWarning } from "@/types/domain";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-export type SyncReason = "stale" | "manual";
+/** "older" also drops the limit on how far back items go, and fetches everything. */
+export type SyncReason = "stale" | "manual" | "older";
 
 /** One sync of one user. It may only write while sync_states still names this run. */
 export interface SyncRun {
@@ -18,6 +19,8 @@ export interface SyncRun {
   startedAt: Date;
   /** Where the last successful sync started, or null before the first import. */
   syncedThrough: Date | null;
+  /** Items not updated since then are skipped. Null means no limit. */
+  historySince: Date | null;
 }
 
 /** Another run took over, or the account was deleted. The run must stop without writing anything. */
@@ -65,21 +68,35 @@ export async function acquireLease(db: Database, userId: string, reason: SyncRea
     errorCode: null,
     retryAt: null,
   };
+  // Kept until a sync succeeds, so one that fails is simply continued by the next.
+  const older = reason === "older" ? { historySince: null, syncedThrough: null } : {};
+  // Whole seconds, like GitHub's dates.
+  const historySince = sql`date_trunc('second', now() - make_interval(months => ${DEFAULT_HISTORY_MONTHS}))`;
   try {
     const [row] = await db
       .insert(syncStates)
-      .values({ userId, ...claim })
+      .values({ userId, ...claim, historySince, ...older })
       .onConflictDoUpdate({
         target: syncStates.userId,
-        set: claim,
+        set: { ...claim, ...older },
         setWhere: and(
-          or(isDead, and(isNotRunning, reason === "manual" ? undefined : isDue)),
+          or(isDead, and(isNotRunning, reason === "stale" ? isDue : undefined)),
           or(isNull(syncStates.retryAt), lt(syncStates.retryAt, sql`now()`)),
         ),
       })
-      .returning({ startedAt: syncStates.lastAttemptAt, syncedThrough: syncStates.syncedThrough });
+      .returning({
+        startedAt: syncStates.lastAttemptAt,
+        syncedThrough: syncStates.syncedThrough,
+        historySince: syncStates.historySince,
+      });
     if (!row?.startedAt) return null;
-    return { userId, runId: claim.runId, startedAt: row.startedAt, syncedThrough: row.syncedThrough };
+    return {
+      userId,
+      runId: claim.runId,
+      startedAt: row.startedAt,
+      syncedThrough: row.syncedThrough,
+      historySince: row.historySince,
+    };
   } catch (error) {
     // The account was deleted after the request was authenticated.
     if (isForeignKeyViolation(error)) return null;

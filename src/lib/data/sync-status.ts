@@ -9,6 +9,8 @@ import type { SyncStatus } from "@/types/domain";
 const NEVER_SYNCED: SyncStatus = {
   status: "idle",
   isFirstImport: true,
+  historySince: null,
+  isLoadingOlder: false,
   phase: null,
   progress: { done: 0, total: null },
   lastSyncedAt: null,
@@ -35,6 +37,8 @@ export async function readSyncStatus(db: Database, userId: string): Promise<Sync
   return {
     status,
     isFirstImport: row.lastSyncedAt === null,
+    historySince: toIso(row.historySince),
+    isLoadingOlder: row.lastSyncedAt !== null && row.historySince === null && row.syncedThrough === null,
     phase: status === "running" ? row.phase : null,
     progress: {
       done: row.progressTotal === null ? row.progressDone : Math.min(row.progressDone, row.progressTotal),

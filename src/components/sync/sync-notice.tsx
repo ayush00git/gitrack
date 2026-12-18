@@ -41,7 +41,7 @@ function explainShownData({ lastSyncedAt }: SyncStatus, now: number): string {
     : "You can still see what was imported so far.";
 }
 
-function describeProgress({ phase, progress: { done, total } }: SyncStatus): string {
+export function describeProgress({ phase, progress: { done, total } }: SyncStatus): string {
   if (total === null) return "Asking GitHub how much there is to import";
   if (phase === "finishing") return "Checking the last details";
   return `${done.toLocaleString("en")} of ${pluralize(total, "item")} imported`;
@@ -54,7 +54,7 @@ function ImportProgress({ status }: { status: SyncStatus }) {
   return (
     <section aria-label="First import" className="mb-6">
       <p className="mb-2 text-sm text-fg-muted">
-        <span className="font-semibold text-fg">Importing, newest first.</span> {text}. You can use gitrack meanwhile.
+        <span className="font-semibold text-fg">Importing the last 3 months, newest first.</span> {text}. You can use gitrack meanwhile.
       </p>
       <ProgressBar progress={percent} barSize="small" aria-label="Import progress" aria-valuetext={text} />
     </section>

@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, max, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, ilike, isNotNull, isNull, max, ne, or, sql, type SQL } from "drizzle-orm";
 import { toIssue, toOpenPullRequest, toPullRequest, toRepoRef } from "./mappers";
 import { readSyncStatus } from "./sync-status";
 import { OVERVIEW_SIZE, PAGE_SIZE, TOP_REPOS, type UserData } from "./types";
 import { getDb, type Database } from "@/db/client";
-import { issues, pullRequests, repos } from "@/db/schema";
+import { issues, pullRequests, repos, syncStates } from "@/db/schema";
 import type { IssueState, ItemQuery, ItemSort, PaletteEntry, PullRequestState, RepoSort } from "@/types/domain";
 
 const MAX_POSTGRES_INTEGER = 2_147_483_647;
@@ -16,12 +16,21 @@ function containsPattern(text: string): string {
 
 type ItemTable = typeof pullRequests | typeof issues;
 
+/** The user's items, without those from before the history limit. */
+function ownItems(table: ItemTable, userId: string): SQL | undefined {
+  return and(
+    eq(table.userId, userId),
+    sql`${table.updatedAt} >= coalesce(
+      (select ${syncStates.historySince} from ${syncStates} where ${syncStates.userId} = ${userId}), '-infinity')`,
+  );
+}
+
 function itemFilters(table: ItemTable, userId: string, query: Pick<ItemQuery<string>, "search" | "repo">): SQL | undefined {
   const search = query.search?.trim();
   const repo = query.repo?.trim();
   const number = Number(/^#?(\d+)$/.exec(search ?? "")?.[1]);
   return and(
-    eq(table.userId, userId),
+    ownItems(table, userId),
     repo ? eq(sql`lower(${repos.nameWithOwner})`, repo.toLowerCase()) : undefined,
     search
       ? or(
@@ -75,7 +84,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         .innerJoin(repos, repoOfPull)
         .where(
           and(
-            eq(pullRequests.userId, userId),
+            ownItems(pullRequests, userId),
             eq(pullRequests.state, "OPEN"),
             eq(repos.isArchived, false),
             isNull(pullRequests.unavailableAt),
@@ -91,7 +100,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         .select({ pull: pullRequests, repo: repos })
         .from(pullRequests)
         .innerJoin(repos, repoOfPull)
-        .where(and(eq(pullRequests.userId, userId), eq(pullRequests.state, "MERGED"), isNotNull(pullRequests.mergedAt)))
+        .where(and(ownItems(pullRequests, userId), eq(pullRequests.state, "MERGED"), isNotNull(pullRequests.mergedAt)))
         .orderBy(desc(pullRequests.mergedAt), desc(pullRequests.githubId))
         .limit(limit);
       return rows.map(({ pull, repo }) => toPullRequest(pull, repo));
@@ -167,7 +176,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           lastAt: max(pullRequests.updatedAt).as("pulls_last_at"),
         })
         .from(pullRequests)
-        .where(eq(pullRequests.userId, userId))
+        .where(ownItems(pullRequests, userId))
         .groupBy(pullRequests.repoGithubId)
         .as("pull_totals");
       const issueTotals = db
@@ -178,7 +187,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           lastAt: max(issues.updatedAt).as("issues_last_at"),
         })
         .from(issues)
-        .where(eq(issues.userId, userId))
+        .where(ownItems(issues, userId))
         .groupBy(issues.repoGithubId)
         .as("issue_totals");
 
@@ -248,8 +257,8 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         .limit(1);
       if (!repo) return null;
 
-      const isPullHere = and(eq(pullRequests.userId, userId), eq(pullRequests.repoGithubId, repo.githubId));
-      const isIssueHere = and(eq(issues.userId, userId), eq(issues.repoGithubId, repo.githubId));
+      const isPullHere = and(ownItems(pullRequests, userId), eq(pullRequests.repoGithubId, repo.githubId));
+      const isIssueHere = and(ownItems(issues, userId), eq(issues.repoGithubId, repo.githubId));
       const latestIssues = (state: IssueState) =>
         db
           .select()
@@ -306,7 +315,15 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       const rows = await db
         .selectDistinct({ name: repos.nameWithOwner })
         .from(repos)
-        .where(eq(repos.userId, userId));
+        .where(
+          and(
+            eq(repos.userId, userId),
+            or(
+              exists(db.select().from(pullRequests).where(and(ownItems(pullRequests, userId), repoOfPull))),
+              exists(db.select().from(issues).where(and(ownItems(issues, userId), repoOfIssue))),
+            ),
+          ),
+        );
       return rows.map(({ name }) => name).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
     },
 
@@ -326,7 +343,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           })
           .from(pullRequests)
           .innerJoin(repos, repoOfPull)
-          .where(eq(pullRequests.userId, userId)),
+          .where(ownItems(pullRequests, userId)),
         db
           .select({
             id: issues.githubId,
@@ -341,7 +358,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           })
           .from(issues)
           .innerJoin(repos, repoOfIssue)
-          .where(eq(issues.userId, userId)),
+          .where(ownItems(issues, userId)),
         db
           .select({ id: repos.githubId, repo: repos.nameWithOwner, url: repos.url })
           .from(repos)
@@ -357,7 +374,10 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       };
       for (const { repoId, updatedAt, ...pull } of pullRows) add(repoId, updatedAt, { type: "pull", ...pull });
       for (const { repoId, updatedAt, ...issue } of issueRows) add(repoId, updatedAt, { type: "issue", ...issue });
-      for (const repo of repoRows) entries.push({ at: repoActivity.get(repo.id) ?? 0, entry: { type: "repo", ...repo } });
+      for (const repo of repoRows) {
+        const at = repoActivity.get(repo.id);
+        if (at !== undefined) entries.push({ at, entry: { type: "repo", ...repo } });
+      }
       return entries
         .sort((a, b) => b.at - a.at || a.entry.id.localeCompare(b.entry.id))
         .map(({ entry }) => entry);

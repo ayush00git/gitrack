@@ -10,6 +10,8 @@ const isDue = (overrides: Partial<SyncStatus>) =>
     {
       status: "idle",
       isFirstImport: false,
+      historySince: null,
+      isLoadingOlder: false,
       phase: null,
       progress: { done: 0, total: null },
       lastSyncedAt: ago(60),

@@ -171,11 +171,12 @@ describe("repositories", () => {
   });
 
   it("lists repo names and palette entries", async () => {
-    expect(await data.listRepoNames()).toEqual(["acme/alpha", "acme/Beta", "acme/empty"]);
+    expect(await data.listRepoNames()).toEqual(["acme/alpha", "acme/Beta"]);
     const entries = await data.listPaletteEntries();
-    expect(entries).toHaveLength(8);
+    expect(entries).toHaveLength(7);
     expect(entries.slice(0, 2).map(({ type, repo }) => `${type} ${repo}`).sort()).toEqual(["issue acme/alpha", "repo acme/alpha"]);
-    expect(entries.at(-1)).toMatchObject({ type: "repo", repo: "acme/empty" });
+    // Like on the repositories page, a repo without items is left out.
+    expect(entries.some(({ repo }) => repo === "acme/empty")).toBe(false);
   });
 });
 

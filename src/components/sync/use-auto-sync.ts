@@ -31,7 +31,7 @@ export function useAutoSync(hasStatus: boolean) {
   }, [hasStatus, mutate, queryClient]);
 }
 
-/** Reloads page data when a sync ends, and after every page while the first import fills it. */
+/** Reloads page data when a sync ends, and after every page while an import fills it. */
 export function useRefreshAfterSync(status: SyncStatus | undefined) {
   const queryClient = useQueryClient();
   const previous = useRef<SyncStatus>(undefined);
@@ -42,13 +42,14 @@ export function useRefreshAfterSync(status: SyncStatus | undefined) {
     if (!before || !status) return;
     const hasEnded = before.status === "running" && status.status !== "running";
     // Catches a sync that another tab ran.
-    if (hasEnded || before.lastSyncedAt !== status.lastSyncedAt) {
+    if (hasEnded || before.lastSyncedAt !== status.lastSyncedAt || before.historySince !== status.historySince) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.data });
     }
   }, [status, queryClient]);
 
-  // While the first import runs, each stored page shows up as soon as the count moves.
-  const imported = status?.status === "running" && status.isFirstImport ? status.progress.done : 0;
+  // While an import runs, each stored page shows up as soon as the count moves.
+  const isImporting = status?.status === "running" && (status.isFirstImport || status.isLoadingOlder);
+  const imported = isImporting ? status.progress.done : 0;
   useEffect(() => {
     if (imported > 0) void queryClient.invalidateQueries({ queryKey: queryKeys.data }, { cancelRefetch: false });
   }, [imported, queryClient]);

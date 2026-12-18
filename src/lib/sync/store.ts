@@ -71,11 +71,15 @@ export async function listRepoIds(db: Database, userId: string): Promise<string[
   return rows.map(({ id }) => id);
 }
 
+/** Older items aren't part of the sync. The search left them out too. */
+const isInHistory = (table: ItemTable, { historySince }: SyncRun) =>
+  historySince ? gte(table.updatedAt, historySince) : undefined;
+
 /** Items we hold as open in repos that still exist, leaving out `seen`, the ones GitHub just returned. */
 export async function listOpenItemIds(
   db: Database,
   table: ItemTable,
-  userId: string,
+  run: SyncRun,
   seen: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
   const rows = await db
@@ -84,7 +88,8 @@ export async function listOpenItemIds(
     .innerJoin(repos, and(eq(repos.userId, table.userId), eq(repos.githubId, table.repoGithubId)))
     .where(
       and(
-        eq(table.userId, userId),
+        eq(table.userId, run.userId),
+        isInHistory(table, run),
         eq(table.state, "OPEN"),
         isNull(repos.unavailableAt),
       ),
@@ -93,13 +98,19 @@ export async function listOpenItemIds(
 }
 
 /** Open issues as the search index would count them. */
-export async function countOpenIssues(db: Database, userId: string): Promise<number> {
+export async function countOpenIssues(db: Database, run: SyncRun): Promise<number> {
   const [row] = await db
     .select({ total: count() })
     .from(issues)
     .innerJoin(repos, and(eq(repos.userId, issues.userId), eq(repos.githubId, issues.repoGithubId)))
     .where(
-      and(eq(issues.userId, userId), eq(issues.state, "OPEN"), isNull(issues.unavailableAt), isNull(repos.unavailableAt)),
+      and(
+        eq(issues.userId, run.userId),
+        isInHistory(issues, run),
+        eq(issues.state, "OPEN"),
+        isNull(issues.unavailableAt),
+        isNull(repos.unavailableAt),
+      ),
     );
   return row?.total ?? 0;
 }

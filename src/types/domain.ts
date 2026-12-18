@@ -198,6 +198,10 @@ export interface SyncStatus {
   status: SyncStatusValue;
   /** True until the first import has finished. */
   isFirstImport: boolean;
+  /** Items that weren't updated since then are left out; null means nothing is. */
+  historySince: string | null;
+  /** The user asked for older items, and they aren't all here yet. */
+  isLoadingOlder: boolean;
   phase: SyncPhase | null;
   progress: { done: number; total: number | null };
   lastSyncedAt: string | null;

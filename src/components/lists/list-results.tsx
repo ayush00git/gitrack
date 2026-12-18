@@ -5,6 +5,7 @@ import { AriaStatus, Button } from "@primer/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef } from "react";
 import { ItemListSkeleton } from "@/components/ui/item-row";
+import { OlderItems } from "@/components/sync/older-items";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { pluralize } from "@/lib/format";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
@@ -148,6 +149,7 @@ export function ListResults<T, Query extends ListQuery>({
       >
         {renderContent()}
       </div>
+      {data && <OlderItems />}
     </>
   );
 }

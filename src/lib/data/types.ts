@@ -21,7 +21,8 @@ export const OVERVIEW_SIZE = 8;
 
 /**
  * Everything pages may read. An instance is bound to one user, and no method
- * takes a user id, so a caller cannot ask for someone else's rows.
+ * takes a user id, so a caller cannot ask for someone else's rows. Items from
+ * before the history limit (SyncStatus.historySince) are left out everywhere.
  */
 export interface UserData {
   /**

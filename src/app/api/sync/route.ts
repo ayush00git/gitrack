@@ -10,7 +10,7 @@ import { runSync } from "@/lib/sync/run";
 /** The sync runs after the response, so on serverless hosts a first import needs the time. */
 export const maxDuration = 300;
 
-const bodySchema = z.object({ reason: z.enum(["stale", "manual"]) });
+const bodySchema = z.object({ reason: z.enum(["stale", "manual", "older"]) });
 
 export async function GET() {
   return withUser(async (user) => apiJson(await getUserData(user.id).getSyncStatus()));

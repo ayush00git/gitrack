@@ -29,7 +29,7 @@ export function useStartSync() {
 /** Why the latest manual request to sync didn't reach the server, or null. */
 export function useManualSyncError(): string | null {
   const requests = useMutationState({
-    filters: { mutationKey: START_SYNC_KEY, predicate: ({ state }) => state.variables === "manual" },
+    filters: { mutationKey: START_SYNC_KEY, predicate: ({ state }) => state.variables !== "stale" },
     select: ({ state }) => (state.status === "error" ? (state.error?.message ?? null) : null),
   });
   return requests.at(-1) ?? null;

@@ -176,6 +176,11 @@ export const syncStates = pgTable(
     progressTotal: integer("progress_total"),
     /** Start time of the last successful sync; the next one asks for changes since then. */
     syncedThrough: at("synced_through"),
+    /**
+     * Only items updated since then are fetched and shown. Null means everything. While it
+     * is null and synced_through is too, the older items still have to be fetched.
+     */
+    historySince: at("history_since"),
     /** End time of the last successful sync, shown as "last synced". */
     lastSyncedAt: at("last_synced_at"),
     lastAttemptAt: at("last_attempt_at"),
