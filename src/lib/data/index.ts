@@ -1,11 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, ilike, isNotNull, isNull, max, ne, or, sql, type SQL } from "drizzle-orm";
-import { toIssue, toOpenPullRequest, toPullRequest, toRepoRef } from "./mappers";
+import { toIso, toIssue, toOpenPullRequest, toPullRequest, toRepoRef } from "./mappers";
 import { readSyncStatus } from "./sync-status";
 import { OVERVIEW_SIZE, PAGE_SIZE, TOP_REPOS, type UserData } from "./types";
 import { getDb, type Database } from "@/db/client";
 import { issues, pullRequests, repos, syncStates } from "@/db/schema";
-import type { IssueState, ItemQuery, ItemSort, PaletteEntry, PullRequestState, RepoSort } from "@/types/domain";
+import type { IssueState, ItemQuery, ItemSort, PaletteEntry, PullRequestState } from "@/types/domain";
 
 const MAX_POSTGRES_INTEGER = 2_147_483_647;
 
@@ -49,13 +49,16 @@ function itemOrder(table: ItemTable, sort: ItemSort): SQL[] {
   return [direction(column), direction(table.githubId)];
 }
 
+const chosenRepoOf = (table: ItemTable) =>
+  and(eq(repos.userId, table.userId), eq(repos.githubId, table.repoGithubId), eq(repos.isSelected, true));
+
 /** The repos with most rows of a list, before its repo filter. */
 async function listTopRepos(db: Database, table: ItemTable, userId: string, query: Pick<ItemQuery<string>, "search" | "state">) {
   const total = count();
   return db
     .select({ name: repos.nameWithOwner, count: total })
     .from(table)
-    .innerJoin(repos, and(eq(repos.userId, table.userId), eq(repos.githubId, table.repoGithubId)))
+    .innerJoin(repos, chosenRepoOf(table))
     .where(and(itemFilters(table, userId, { search: query.search }), sql`${table.state} = ${query.state}`))
     .groupBy(repos.nameWithOwner)
     .orderBy(desc(total), asc(sql`lower(${repos.nameWithOwner})`))
@@ -73,8 +76,9 @@ function countsByState<State extends string>(states: State[], rows: { state: Sta
 
 /** Reads for one signed-in user. Pass the id from getCurrentUser(), never one from a request. */
 export function getUserData(userId: string, db: Database = getDb()): UserData {
-  const repoOfPull = and(eq(repos.userId, pullRequests.userId), eq(repos.githubId, pullRequests.repoGithubId));
-  const repoOfIssue = and(eq(repos.userId, issues.userId), eq(repos.githubId, issues.repoGithubId));
+  // Joining through these also leaves out the repos that aren't chosen.
+  const repoOfPull = chosenRepoOf(pullRequests);
+  const repoOfIssue = chosenRepoOf(issues);
 
   return {
     async listOpenPullRequests() {
@@ -166,13 +170,32 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       };
     },
 
-    async listRepositories(query) {
+    async listContributedRepos() {
+      const rows = await db
+        .select()
+        .from(repos)
+        .where(and(eq(repos.userId, userId), or(isNotNull(repos.lastContributionAt), eq(repos.isSelected, true))))
+        .orderBy(sql`${repos.lastContributionAt} desc nulls last`, asc(repos.githubId));
+      return rows.map((row) => ({
+        id: row.githubId,
+        repo: toRepoRef(row),
+        ownerAvatarUrl: row.ownerAvatarUrl,
+        isSelected: row.isSelected,
+        pullRequests: { open: row.openPulls, merged: row.mergedPulls, closed: row.closedPulls },
+        issues: { open: row.openIssues, closed: row.closedIssues },
+        lastContributionAt: toIso(row.lastContributionAt),
+      }));
+    },
+
+    async listActiveRepos(limit) {
+      const countWhere = (state: string, column: ItemTable["state"]) =>
+        sql<number>`count(*) filter (where ${column} = ${state})`.mapWith(Number);
       const pullTotals = db
         .select({
           repoId: pullRequests.repoGithubId,
-          open: sql<number>`count(*) filter (where ${pullRequests.state} = 'OPEN')`.mapWith(Number).as("pulls_open"),
-          merged: sql<number>`count(*) filter (where ${pullRequests.state} = 'MERGED')`.mapWith(Number).as("pulls_merged"),
-          closed: sql<number>`count(*) filter (where ${pullRequests.state} = 'CLOSED')`.mapWith(Number).as("pulls_closed"),
+          open: countWhere("OPEN", pullRequests.state).as("pulls_open"),
+          merged: countWhere("MERGED", pullRequests.state).as("pulls_merged"),
+          closed: countWhere("CLOSED", pullRequests.state).as("pulls_closed"),
           lastAt: max(pullRequests.updatedAt).as("pulls_last_at"),
         })
         .from(pullRequests)
@@ -182,8 +205,8 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       const issueTotals = db
         .select({
           repoId: issues.repoGithubId,
-          open: sql<number>`count(*) filter (where ${issues.state} = 'OPEN')`.mapWith(Number).as("issues_open"),
-          closed: sql<number>`count(*) filter (where ${issues.state} = 'CLOSED')`.mapWith(Number).as("issues_closed"),
+          open: countWhere("OPEN", issues.state).as("issues_open"),
+          closed: countWhere("CLOSED", issues.state).as("issues_closed"),
           lastAt: max(issues.updatedAt).as("issues_last_at"),
         })
         .from(issues)
@@ -191,60 +214,31 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         .groupBy(issues.repoGithubId)
         .as("issue_totals");
 
-      // greatest() skips nulls; it is null only for a repo left without items, for example after a transfer.
+      // greatest() skips nulls; it is null only for a repo without items.
       const lastActivity = sql<Date>`greatest(${pullTotals.lastAt}, ${issueTotals.lastAt})`.mapWith(pullRequests.updatedAt);
-      const open = sql`coalesce(${pullTotals.open}, 0) + coalesce(${issueTotals.open}, 0)`;
-      const search = query.search?.trim();
-      const where = and(
-        eq(repos.userId, userId),
-        sql`${lastActivity} is not null`,
-        search ? ilike(repos.nameWithOwner, containsPattern(search)) : undefined,
-      );
-      const byName = [asc(sql`lower(${repos.nameWithOwner})`), asc(repos.githubId)];
-      const order: Record<RepoSort, SQL[]> = {
-        "activity-desc": [desc(lastActivity), ...byName],
-        "name-asc": byName,
-        "open-desc": [desc(open), ...byName],
-        "merged-desc": [desc(sql`coalesce(${pullTotals.merged}, 0)`), ...byName],
-      };
-
-      const [rows, totals] = await Promise.all([
-        db
-          .select({
-            repo: repos,
-            pullsOpen: pullTotals.open,
-            pullsMerged: pullTotals.merged,
-            pullsClosed: pullTotals.closed,
-            issuesOpen: issueTotals.open,
-            issuesClosed: issueTotals.closed,
-            lastActivity,
-          })
-          .from(repos)
-          .leftJoin(pullTotals, eq(pullTotals.repoId, repos.githubId))
-          .leftJoin(issueTotals, eq(issueTotals.repoId, repos.githubId))
-          .where(where)
-          .orderBy(...order[query.sort])
-          .limit(PAGE_SIZE)
-          .offset(pageOffset(query.page)),
-        db
-          .select({ total: count() })
-          .from(repos)
-          .leftJoin(pullTotals, eq(pullTotals.repoId, repos.githubId))
-          .leftJoin(issueTotals, eq(issueTotals.repoId, repos.githubId))
-          .where(where),
-      ]);
-      return {
-        items: rows.map((row) => ({
-          id: row.repo.githubId,
-          repo: toRepoRef(row.repo),
-          pullRequests: { open: row.pullsOpen ?? 0, merged: row.pullsMerged ?? 0, closed: row.pullsClosed ?? 0 },
-          issues: { open: row.issuesOpen ?? 0, closed: row.issuesClosed ?? 0 },
-          lastActivityAt: row.lastActivity.toISOString(),
-        })),
-        page: pageNumber(query.page),
-        pageSize: PAGE_SIZE,
-        total: totals[0]?.total ?? 0,
-      };
+      const rows = await db
+        .select({
+          repo: repos,
+          pullsOpen: pullTotals.open,
+          pullsMerged: pullTotals.merged,
+          pullsClosed: pullTotals.closed,
+          issuesOpen: issueTotals.open,
+          issuesClosed: issueTotals.closed,
+          lastActivity,
+        })
+        .from(repos)
+        .leftJoin(pullTotals, eq(pullTotals.repoId, repos.githubId))
+        .leftJoin(issueTotals, eq(issueTotals.repoId, repos.githubId))
+        .where(and(eq(repos.userId, userId), eq(repos.isSelected, true), sql`${lastActivity} is not null`))
+        .orderBy(desc(lastActivity), asc(repos.githubId))
+        .limit(limit);
+      return rows.map((row) => ({
+        id: row.repo.githubId,
+        repo: toRepoRef(row.repo),
+        pullRequests: { open: row.pullsOpen ?? 0, merged: row.pullsMerged ?? 0, closed: row.pullsClosed ?? 0 },
+        issues: { open: row.issuesOpen ?? 0, closed: row.issuesClosed ?? 0 },
+        lastActivityAt: row.lastActivity.toISOString(),
+      }));
     },
 
     async getRepository(nameWithOwner) {
@@ -252,7 +246,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       const [repo] = await db
         .select()
         .from(repos)
-        .where(and(eq(repos.userId, userId), eq(sql`lower(${repos.nameWithOwner})`, nameWithOwner.toLowerCase())))
+        .where(and(eq(repos.userId, userId), eq(repos.isSelected, true), eq(sql`lower(${repos.nameWithOwner})`, nameWithOwner.toLowerCase())))
         .orderBy(sql`${repos.unavailableAt} desc nulls first`)
         .limit(1);
       if (!repo) return null;
@@ -362,7 +356,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         db
           .select({ id: repos.githubId, repo: repos.nameWithOwner, url: repos.url })
           .from(repos)
-          .where(eq(repos.userId, userId)),
+          .where(and(eq(repos.userId, userId), eq(repos.isSelected, true))),
       ]);
 
       const entries: { at: number; entry: PaletteEntry }[] = [];

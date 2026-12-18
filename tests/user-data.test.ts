@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { issues, pullRequests, repos } from "@/db/schema";
 import { getUserData } from "@/lib/data";
 import type { UserData } from "@/lib/data/types";
-import type { ItemSort, RepoSort } from "@/types/domain";
+import type { ItemSort } from "@/types/domain";
 
 const db = getDb();
 let user: TestUser;
@@ -13,7 +13,7 @@ let data: UserData;
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 
 async function addRepo(name: string, overrides: Partial<typeof repos.$inferInsert> = {}) {
-  await db.insert(repos).values({ userId: user.id, githubId: name, nameWithOwner: name, url: `https://github.com/${name}`, ...overrides });
+  await db.insert(repos).values({ userId: user.id, githubId: name, nameWithOwner: name, isSelected: true, url: `https://github.com/${name}`, ...overrides });
 }
 
 async function addPull(repo: string, number: number, overrides: Partial<typeof pullRequests.$inferInsert> = {}) {
@@ -152,22 +152,12 @@ describe("repositories", () => {
   });
 
   it("adds up PRs and issues separately, and leaves out repos without any", async () => {
-    const list = await data.listRepositories({ sort: "name-asc", page: 1 });
-    expect(list.total).toBe(2);
-    expect(list.items).toMatchObject([
+    const list = await data.listActiveRepos(10);
+    expect(list).toMatchObject([
       { repo: { nameWithOwner: "acme/alpha" }, pullRequests: { open: 0, merged: 0, closed: 0 }, issues: { open: 2, closed: 1 }, lastActivityAt: day(9).toISOString() },
       { repo: { nameWithOwner: "acme/Beta" }, pullRequests: { open: 1, merged: 1, closed: 0 }, issues: { open: 0, closed: 0 }, lastActivityAt: day(5).toISOString() },
     ]);
-  });
-
-  it("sorts and searches", async () => {
-    const names = async (sort: RepoSort, text?: string) =>
-      (await data.listRepositories({ sort, search: text, page: 1 })).items.map(({ repo }) => repo.nameWithOwner);
-    expect(await names("activity-desc")).toEqual(["acme/alpha", "acme/Beta"]);
-    expect(await names("open-desc")).toEqual(["acme/alpha", "acme/Beta"]);
-    expect(await names("merged-desc")).toEqual(["acme/Beta", "acme/alpha"]);
-    expect(await names("name-asc", "BET")).toEqual(["acme/Beta"]);
-    expect(await names("name-asc", "%")).toEqual([]);
+    expect(await data.listActiveRepos(1)).toHaveLength(1);
   });
 
   it("lists repo names and palette entries", async () => {
@@ -181,7 +171,7 @@ describe("repositories", () => {
 });
 
 it("reports a user who never synced", async () => {
-  expect(await data.getSyncStatus()).toMatchObject({ status: "idle", isFirstImport: true, lastSyncedAt: null, error: null });
+  expect(await data.getSyncStatus()).toMatchObject({ status: "idle", discoveredAt: null, lastSyncedAt: null, error: null });
 });
 
 describe("repositories on their own", () => {

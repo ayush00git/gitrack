@@ -1,15 +1,12 @@
 "use client";
 
 import { IssueClosedIcon, IssueOpenedIcon } from "@primer/octicons-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ItemList } from "@/components/ui/item-row";
 import { PageTitle } from "@/components/ui/page-title";
-import { apiFetch } from "@/lib/api/client";
 import { repoPath } from "@/lib/filters/repo-path";
-import { toQueryString } from "@/lib/filters/url-state";
 import { queryKeys } from "@/lib/query/keys";
-import type { IssueList as IssueListData, IssueQuery } from "@/types/domain";
+import type { Issue, IssueQuery, IssueState } from "@/types/domain";
 import { describeNoMatches } from "./describe-no-matches";
 import { IssueRow } from "./item-rows";
 import { ITEM_SORT_OPTIONS } from "./item-sort-options";
@@ -18,6 +15,7 @@ import { ListToolbar } from "./list-toolbar";
 import { RepoFilter } from "./repo-filter";
 import { WithRepoSidebar } from "./repo-sidebar";
 import { type StateTab, StateTabs } from "./state-tabs";
+import { useInfiniteList } from "./use-infinite-list";
 import { useListNavigation } from "./use-list-navigation";
 
 const TABS: StateTab<IssueQuery["state"]>[] = [
@@ -27,12 +25,8 @@ const TABS: StateTab<IssueQuery["state"]>[] = [
 
 export function IssueList({ query }: { query: IssueQuery }) {
   const navigation = useListNavigation("/issues", query);
-  const result = useQuery({
-    queryKey: queryKeys.issues(query),
-    queryFn: ({ signal }) => apiFetch<IssueListData>(`/api/issues${toQueryString(query)}`, { signal }),
-    placeholderData: keepPreviousData,
-  });
-  const counts = result.data?.counts;
+  const list = useInfiniteList<Issue, IssueState>(queryKeys.issues(query), "/api/issues", query);
+  const counts = list.latest?.counts;
   const hasAny = TABS.some(({ state }) => counts?.[state]);
 
   return (
@@ -50,10 +44,10 @@ export function IssueList({ query }: { query: IssueQuery }) {
       >
         <RepoFilter repo={query.repo} onChange={(repo) => navigation.navigate({ repo })} />
       </ListToolbar>
-      <WithRepoSidebar navigation={navigation} repos={result.data?.topRepos} current={query.repo}>
+      <WithRepoSidebar navigation={navigation} repos={list.latest?.topRepos} current={query.repo}>
         <StateTabs tabs={TABS} current={query.state} counts={counts} navigation={navigation} />
         <ListResults
-          result={result}
+          list={list}
           navigation={navigation}
           noun="issue"
           icon={IssueOpenedIcon}

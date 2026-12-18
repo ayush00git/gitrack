@@ -6,11 +6,12 @@ gitrack is read-only: it never changes anything on GitHub. It isn't affiliated w
 
 ## What it does
 
-- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words. Beside them, what got merged lately and your most active repositories.
-- **Pull requests, Issues and Repositories:** everything you've opened, with search, filters and sorting kept in the URL, so you can bookmark a view.
-- **A page per repository:** all your open work there, what was merged or closed, and your issues.
+- **Choose your repositories:** after signing in you see every public repository where you've opened a pull request or an issue. Tick the ones you want; gitrack loads nothing else. You can change them any time under Repositories.
+- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words. Beside them, what got merged lately and your repositories.
+- **Pull requests and Issues:** everything in the chosen repositories, with search, filters and sorting kept in the URL, so you can bookmark a view. More loads as you scroll.
+- **A page per repository:** your open work there, what was merged or closed, and your issues.
 - **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
-- **Sync:** imports the last 3 months the first time, newest first, so you can start right away. **Load older items**, at the end of every list, fetches the rest. After that, it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
+- **Sync:** starts with the last 3 months, newest first. **Load 3 more months**, at the end of every list, goes further back. After that it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
 
 ## Setup
 
@@ -105,7 +106,8 @@ Pages read only from PostgreSQL. A sync copies data from GitHub's GraphQL API in
 
 ## Known limits
 
-- **Three months by default.** Anything last updated more than three months before your first import is left out, open pull requests included, until you choose **Load older items**.
+- **Three months by default.** Older items are left out, open pull requests included, until you choose **Load 3 more months**.
+- **New repositories aren't added by themselves.** When you contribute somewhere new, it shows up on the Repositories page for you to tick.
 - **Public repositories only.** Reading private ones would take GitHub's `repo` scope, which includes write access.
 - **Push times are estimates.** GitHub doesn't expose them, so gitrack uses commit dates. If you push a commit you made long before, a pull request can stay under "Needs you" until you reply or push something newer.
 - **Conflicts can show up late.** GitHub works them out in the background. Until it has, gitrack reports nothing rather than guessing.
@@ -113,7 +115,7 @@ Pages read only from PostgreSQL. A sync copies data from GitHub's GraphQL API in
 - **Very busy pull requests:** only the most recent comments, reviews and review threads are read.
 - **Linked items:** up to five are shown per pull request or issue, with a count of the rest.
 - **Incomplete answers from GitHub** are counted and shown as a warning. A closed pull request or an issue that was missing is fetched again only when it next changes.
-- **Syncs run inside the web server.** If it stops during a sync, the sync can be restarted after two minutes. An interrupted first import starts over, but keeps what it already saved.
+- **Syncs run inside the web server.** If it stops during a sync, the sync can be restarted after two minutes. An interrupted import starts over, but keeps what it already saved.
 
 ## License
 

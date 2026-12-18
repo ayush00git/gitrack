@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { changeQuery, normalizeSearch, toQueryString } from "@/lib/filters/url-state";
-import type { IssueQuery, PullRequestQuery, RepoQuery } from "@/types/domain";
+import type { IssueQuery, PullRequestQuery } from "@/types/domain";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-export type ListQuery = PullRequestQuery | IssueQuery | RepoQuery;
+export type ListQuery = PullRequestQuery | IssueQuery;
 
 export interface ListNavigation<Query extends ListQuery> {
   searchText: string;

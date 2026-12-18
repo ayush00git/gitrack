@@ -7,7 +7,7 @@ import { useNow } from "./use-now";
 import { useManualSyncError, useStartSync } from "./use-start-sync";
 import { signInWithGitHub } from "@/lib/auth/actions";
 import { formatRelativeTime, pluralize } from "@/lib/format";
-import { isRetryBlocked } from "@/lib/sync/auto-sync";
+import { isImporting, isRetryBlocked } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { SyncErrorCode, SyncStatus, SyncWarning } from "@/types/domain";
 
@@ -38,13 +38,13 @@ function explainError({ code, retryAt }: SyncError, isWaiting: boolean, now: num
 function explainShownData({ lastSyncedAt }: SyncStatus, now: number): string {
   return lastSyncedAt
     ? `You're still seeing the data from ${formatRelativeTime(lastSyncedAt, now)}.`
-    : "You can still see what was imported so far.";
+    : "You can still use what was loaded so far.";
 }
 
 export function describeProgress({ phase, progress: { done, total } }: SyncStatus): string {
-  if (total === null) return "Asking GitHub how much there is to import";
+  if (total === null) return "Asking GitHub how much there is";
   if (phase === "finishing") return "Checking the last details";
-  return `${done.toLocaleString("en")} of ${pluralize(total, "item")} imported`;
+  return `${done.toLocaleString("en")} of ${pluralize(total, "item")}`;
 }
 
 function ImportProgress({ status }: { status: SyncStatus }) {
@@ -52,9 +52,9 @@ function ImportProgress({ status }: { status: SyncStatus }) {
   const text = describeProgress(status);
   const percent = total === null ? 0 : total === 0 ? 100 : Math.round((done / total) * 100);
   return (
-    <section aria-label="First import" className="mb-6">
+    <section aria-label="Import" className="mb-6">
       <p className="mb-2 text-sm text-fg-muted">
-        <span className="font-semibold text-fg">Importing the last 3 months, newest first.</span> {text}. You can use gitrack meanwhile.
+        <span className="font-semibold text-fg">Loading {pluralize(status.pendingRepos, "repository", "repositories")}, newest first.</span> {text}.
       </p>
       <ProgressBar progress={percent} barSize="small" aria-label="Import progress" aria-valuetext={text} />
     </section>
@@ -116,10 +116,10 @@ function WarningList({ warnings }: { warnings: SyncWarning[] }) {
 }
 
 /** What screen readers hear. Leaves out counts and times, so polling doesn't repeat it. */
-function describeForScreenReader(status: SyncStatus, isImporting: boolean, requestError: string | null): string {
+function describeForScreenReader(status: SyncStatus, isLoading: boolean, requestError: string | null): string {
   if (requestError) return requestError;
   if (status.error) return ERROR_TITLES[status.error.code];
-  if (isImporting) return "Importing your pull requests and issues";
+  if (isLoading) return "Loading your repositories";
   return status.warnings.map(explainWarning).join(" ");
 }
 
@@ -129,19 +129,19 @@ export function SyncNotice() {
   const requestError = useManualSyncError();
   if (!status) return null;
 
-  // Also covers the moment before the first import has started.
-  const isImporting = status.isFirstImport && status.status !== "error";
+  // The picker shows its own progress while the repos are being listed.
+  const isLoading = isImporting(status) && status.phase !== "discovering";
   return (
     <>
       <div role="status" className="sr-only">
-        {describeForScreenReader(status, isImporting, requestError)}
+        {describeForScreenReader(status, isLoading, requestError)}
       </div>
       {requestError && (
         <Banner className="mb-6" variant="warning" title="The sync didn't start" description={requestError} />
       )}
       {status.error ? (
         <SyncErrorBanner status={status} error={status.error} />
-      ) : isImporting ? (
+      ) : isLoading ? (
         <ImportProgress status={status} />
       ) : (
         status.warnings.length > 0 && <WarningList warnings={status.warnings} />

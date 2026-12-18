@@ -14,7 +14,7 @@ import type { SyncStatus } from "@/types/domain";
 const BusyIcon = () => <Spinner size="small" srText={null} />;
 
 function describe(status: SyncStatus, isBusy: boolean, now: number): string {
-  if (isBusy) return status.isFirstImport ? "Importing" : "Syncing";
+  if (isBusy) return status.phase === "discovering" ? "Finding repositories" : "Syncing";
   return status.lastSyncedAt ? `Synced ${formatRelativeTime(status.lastSyncedAt, now)}` : "Not synced yet";
 }
 

@@ -39,7 +39,7 @@ export function InboxAside({ recentlyMerged, activeRepos }: Pick<InboxData, "rec
       </Section>
 
       {activeRepos.length > 0 && (
-        <Section title="Active repositories" more={{ href: "/repositories", label: "View all" }}>
+        <Section title="Your repositories" more={{ href: "/repositories", label: "Choose" }}>
           <ul className="-mx-2">
             {activeRepos.map(({ id, repo, pullRequests, issues }) => (
               <li key={id}>

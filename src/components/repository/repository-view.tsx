@@ -17,6 +17,7 @@ import { repoPath } from "@/lib/filters/repo-path";
 import { pluralize } from "@/lib/format";
 import { groupInbox } from "@/lib/inbox/group";
 import { queryKeys } from "@/lib/query/keys";
+import { isImporting } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { RepositoryOverview } from "@/types/domain";
 import { RepositoryBreadcrumb } from "./repository-breadcrumb";
@@ -33,17 +34,16 @@ export function RepositoryView({ name }: { name: string }) {
   if (result.data) return <Overview overview={result.data} />;
 
   let content: React.ReactNode;
-  const isImporting = sync.data?.isFirstImport && sync.data.status !== "error";
   if (result.isError) content = <ErrorState error={result.error} onRetry={() => void result.refetch()} />;
-  else if (result.isPending || isImporting) return <RepositorySkeleton name={name} />;
+  else if (result.isPending || (sync.data && isImporting(sync.data))) return <RepositorySkeleton name={name} />;
   else {
     content = (
       <EmptyState
         icon={RepoIcon}
-        title="Nothing of yours in this repository"
-        action={<Link href="/repositories">See all your repositories</Link>}
+        title="Nothing to show for this repository"
+        action={<Link href="/repositories">Choose repositories</Link>}
       >
-        gitrack shows repositories where you&apos;ve opened a pull request or an issue.
+        Either it isn&apos;t one of the repositories you chose, or you have nothing recent in it.
       </EmptyState>
     );
   }

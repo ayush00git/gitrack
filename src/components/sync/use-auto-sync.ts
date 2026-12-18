@@ -48,8 +48,8 @@ export function useRefreshAfterSync(status: SyncStatus | undefined) {
   }, [status, queryClient]);
 
   // While an import runs, each stored page shows up as soon as the count moves.
-  const isImporting = status?.status === "running" && (status.isFirstImport || status.isLoadingOlder);
-  const imported = isImporting ? status.progress.done : 0;
+  const isFilling = status?.status === "running" && (status.phase === "discovering" || status.pendingRepos > 0);
+  const imported = isFilling ? status.progress.done : 0;
   useEffect(() => {
     if (imported > 0) void queryClient.invalidateQueries({ queryKey: queryKeys.data }, { cancelRefetch: false });
   }, [imported, queryClient]);

@@ -1,15 +1,15 @@
 import "server-only";
-import { and, eq, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { AUTO_SYNC_AFTER_MS, DEFAULT_HISTORY_MONTHS, STALE_HEARTBEAT_SECONDS } from "./constants";
+import { AUTO_SYNC_AFTER_MS, HISTORY_MONTHS, STALE_HEARTBEAT_SECONDS } from "./constants";
 import type { Database } from "@/db/client";
-import { syncStates, users } from "@/db/schema";
+import { repos, syncStates, users } from "@/db/schema";
 import type { GitHubError } from "@/lib/github/errors";
 import type { SyncPhase, SyncWarning } from "@/types/domain";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-/** "older" also drops the limit on how far back items go, and fetches everything. */
-export type SyncReason = "stale" | "manual" | "older";
+/** "discover" only refreshes the list of repos; "older" goes one step further back. */
+export type SyncReason = "stale" | "manual" | "older" | "discover";
 
 /** One sync of one user. It may only write while sync_states still names this run. */
 export interface SyncRun {
@@ -17,8 +17,9 @@ export interface SyncRun {
   runId: string;
   /** By the database clock. */
   startedAt: Date;
-  /** Where the last successful sync started, or null before the first import. */
-  syncedThrough: Date | null;
+  reason: SyncReason;
+  /** Null until the repos were listed for the first time. */
+  discoveredAt: Date | null;
   /** Items not updated since then are skipped. Null means no limit. */
   historySince: Date | null;
 }
@@ -52,6 +53,14 @@ const isDue = or(
   ),
 );
 
+/** Repos were chosen that no sync has covered yet. After an error the normal pause applies. */
+const hasPendingRepos = (userId: string) =>
+  and(
+    eq(syncStates.status, "idle"),
+    sql`exists (select 1 from ${repos} where ${repos.userId} = ${userId}
+      and ${repos.isSelected} and ${repos.syncedThrough} is null and ${repos.unavailableAt} is null)`,
+  );
+
 /**
  * Claims the user's sync in a single statement, so of several simultaneous requests one wins.
  * Returns null if a sync is running, a rate limit is in force, or an automatic sync isn't due.
@@ -68,25 +77,24 @@ export async function acquireLease(db: Database, userId: string, reason: SyncRea
     errorCode: null,
     retryAt: null,
   };
-  // Kept until a sync succeeds, so one that fails is simply continued by the next.
-  const older = reason === "older" ? { historySince: null, syncedThrough: null } : {};
   // Whole seconds, like GitHub's dates.
-  const historySince = sql`date_trunc('second', now() - make_interval(months => ${DEFAULT_HISTORY_MONTHS}))`;
+  const historySince = sql`date_trunc('second', now() - make_interval(months => ${HISTORY_MONTHS}))`;
   try {
     const [row] = await db
       .insert(syncStates)
-      .values({ userId, ...claim, historySince, ...older })
+      .values({ userId, ...claim, historySince })
       .onConflictDoUpdate({
         target: syncStates.userId,
-        set: { ...claim, ...older },
+        set: claim,
         setWhere: and(
-          or(isDead, and(isNotRunning, reason === "stale" ? isDue : undefined)),
+          or(isDead, and(isNotRunning, reason === "stale" ? or(isDue, hasPendingRepos(userId)) : undefined)),
+          reason === "older" ? isNotNull(syncStates.historySince) : undefined,
           or(isNull(syncStates.retryAt), lt(syncStates.retryAt, sql`now()`)),
         ),
       })
       .returning({
         startedAt: syncStates.lastAttemptAt,
-        syncedThrough: syncStates.syncedThrough,
+        discoveredAt: syncStates.discoveredAt,
         historySince: syncStates.historySince,
       });
     if (!row?.startedAt) return null;
@@ -94,7 +102,8 @@ export async function acquireLease(db: Database, userId: string, reason: SyncRea
       userId,
       runId: claim.runId,
       startedAt: row.startedAt,
-      syncedThrough: row.syncedThrough,
+      reason,
+      discoveredAt: row.discoveredAt,
       historySince: row.historySince,
     };
   } catch (error) {
@@ -112,7 +121,8 @@ function isForeignKeyViolation(error: unknown): boolean {
 const ownedBy = ({ userId, runId }: SyncRun) =>
   and(eq(syncStates.userId, userId), eq(syncStates.runId, runId), eq(syncStates.status, "running"));
 
-type StateChange = Omit<Partial<typeof syncStates.$inferInsert>, "heartbeatAt" | "progressDone" | "lastSyncedAt"> & {
+type StateChange = Omit<Partial<typeof syncStates.$inferInsert>, "heartbeatAt" | "progressDone" | "lastSyncedAt" | "discoveredAt"> & {
+  discoveredAt?: SQL;
   progressDone?: SQL;
   lastSyncedAt?: SQL;
 };
@@ -160,17 +170,16 @@ export async function enterPhase(db: Database, run: SyncRun, phase: SyncPhase): 
   await writeWithLease(db, run, null, { phase });
 }
 
-export async function finishRun(db: Database, run: SyncRun, warnings: SyncWarning[]): Promise<void> {
+/** `warnings` is null for a run that fetched no items, which says nothing about their state. */
+export async function finishRun(db: Database, run: SyncRun, warnings: SyncWarning[] | null): Promise<void> {
   await writeWithLease(db, run, null, {
     status: "idle",
     phase: null,
-    syncedThrough: run.startedAt,
-    lastSyncedAt: sql`now()`,
-    warnings,
+    ...(warnings && { lastSyncedAt: sql`now()`, warnings }),
   });
 }
 
-/** Leaves the synced data and synced_through alone, so the next sync covers the same period again. */
+/** Leaves the synced data and the repos' synced_through alone, so the next sync covers the same period again. */
 export async function failRun(db: Database, run: SyncRun, error: Pick<GitHubError, "code" | "retryAt">): Promise<void> {
   await writeWithLease(db, run, null, {
     status: "error",

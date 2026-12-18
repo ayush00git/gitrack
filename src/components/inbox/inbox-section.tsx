@@ -1,5 +1,7 @@
-import { CounterLabel } from "@primer/react";
-import { useId } from "react";
+"use client";
+
+import { Button, CounterLabel } from "@primer/react";
+import { useId, useState } from "react";
 import { ItemList } from "@/components/ui/item-row";
 import type { InboxGroup } from "@/lib/inbox/classify";
 import type { InboxItem } from "@/lib/inbox/group";
@@ -34,7 +36,9 @@ export function InboxSection({
   );
 }
 
-/** Shows every item: a long group is never cut short or collapsed. */
+const ITEMS_AT_ONCE = 10;
+
+/** Starts with the latest few, and says how many more there are. */
 export function GroupSection({
   group,
   items,
@@ -46,16 +50,25 @@ export function GroupSection({
   emptyText?: string;
   showRepo?: boolean;
 }) {
+  const [shown, setShown] = useState(ITEMS_AT_ONCE);
+  const hidden = items.length - shown;
   return (
     <InboxSection group={group} count={items.length}>
       {items.length > 0 ? (
         <ItemList label={GROUP_TITLES[group]}>
-          {items.map((item) => (
+          {items.slice(0, shown).map((item) => (
             <InboxRow key={item.pullRequest.id} item={item} showRepo={showRepo} />
           ))}
         </ItemList>
       ) : (
         <p className="text-sm text-fg-muted">{emptyText}</p>
+      )}
+      {hidden > 0 && (
+        <div className="mt-2">
+          <Button size="small" onClick={() => setShown(shown + ITEMS_AT_ONCE)}>
+            Show {Math.min(hidden, ITEMS_AT_ONCE)} more
+          </Button>
+        </div>
       )}
     </InboxSection>
   );

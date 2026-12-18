@@ -32,7 +32,7 @@ describe("/api/sync", () => {
   it("starts one sync after answering, and reports it as running", async () => {
     const first = await POST(request("POST", { reason: "stale" }));
     expect(first.status).toBe(202);
-    expect((await first.json()) as SyncStatus).toMatchObject({ status: "running", isFirstImport: true });
+    expect((await first.json()) as SyncStatus).toMatchObject({ status: "running", discoveredAt: null });
     expect((await POST(request("POST", { reason: "manual" }))).status).toBe(202);
     expect(mocks.after).toHaveBeenCalledTimes(1);
     expect(((await (await GET()).json()) as SyncStatus).status).toBe("running");

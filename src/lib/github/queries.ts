@@ -9,6 +9,7 @@ fragment RepoFields on Repository {
   nameWithOwner
   url
   isArchived
+  owner { avatarUrl }
 }`;
 
 const PULL_REQUEST_FIELDS = `
@@ -120,6 +121,26 @@ query ${name}($search: String!, $first: Int!, $after: String) {
   }
 }
 ${definitions}`;
+
+const DISCOVERED_FIELDS = (type: "PullRequest" | "Issue") => `
+fragment DiscoveredFields on ${type} {
+  id
+  state
+  updatedAt
+  repository { ...RepoFields }
+}
+${REPO_FIELDS}`;
+
+export const DISCOVER_PULLS_QUERY = searchQuery("DiscoverPulls", "DiscoveredFields", DISCOVERED_FIELDS("PullRequest"));
+export const DISCOVER_ISSUES_QUERY = searchQuery("DiscoverIssues", "DiscoveredFields", DISCOVERED_FIELDS("Issue"));
+
+export const HISTORY_COUNTS_QUERY = `
+query HistoryCounts($pulls: String!, $issues: String!, $olderPulls: String!, $olderIssues: String!) {
+  pulls: search(type: ISSUE, query: $pulls, first: 1) { issueCount }
+  issues: search(type: ISSUE, query: $issues, first: 1) { issueCount }
+  olderPulls: search(type: ISSUE, query: $olderPulls, first: 1) { issueCount }
+  olderIssues: search(type: ISSUE, query: $olderIssues, first: 1) { issueCount }
+}`;
 
 export const VIEWER_QUERY = `
 query Viewer {

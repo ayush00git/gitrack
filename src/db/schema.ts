@@ -69,6 +69,19 @@ export const repos = pgTable(
     nameWithOwner: text("name_with_owner").notNull(),
     url: text("url").notNull(),
     isArchived: boolean("is_archived").notNull().default(false),
+    ownerAvatarUrl: text("owner_avatar_url").notNull().default(""),
+    /** Only chosen repos have their PRs and issues fetched and shown. */
+    isSelected: boolean("is_selected").notNull().default(false),
+    /** Start of the last sync that covered this repo. Null means it still has to be fetched. */
+    syncedThrough: at("synced_through"),
+
+    /* What the repo picker shows, from a light scan of everything the user opened. */
+    openPulls: integer("open_pulls").notNull().default(0),
+    mergedPulls: integer("merged_pulls").notNull().default(0),
+    closedPulls: integer("closed_pulls").notNull().default(0),
+    openIssues: integer("open_issues").notNull().default(0),
+    closedIssues: integer("closed_issues").notNull().default(0),
+    lastContributionAt: at("last_contribution_at"),
     /** Set when GitHub no longer returns the repo (deleted or made private). */
     unavailableAt: at("unavailable_at"),
   },
@@ -174,12 +187,9 @@ export const syncStates = pgTable(
     phase: text("phase").$type<SyncPhase>(),
     progressDone: integer("progress_done").notNull().default(0),
     progressTotal: integer("progress_total"),
-    /** Start time of the last successful sync; the next one asks for changes since then. */
-    syncedThrough: at("synced_through"),
-    /**
-     * Only items updated since then are fetched and shown. Null means everything. While it
-     * is null and synced_through is too, the older items still have to be fetched.
-     */
+    /** When the list of repos to choose from was last refreshed. */
+    discoveredAt: at("discovered_at"),
+    /** Only items updated since then are fetched and shown. Null means everything. */
     historySince: at("history_since"),
     /** End time of the last successful sync, shown as "last synced". */
     lastSyncedAt: at("last_synced_at"),

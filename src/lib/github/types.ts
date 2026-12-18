@@ -12,6 +12,22 @@ export interface RepoNode {
   nameWithOwner: string;
   url: string;
   isArchived: boolean;
+  owner: { avatarUrl: string };
+}
+
+/** Just enough of a PR or issue to count it. */
+export interface DiscoveredNode {
+  id: string;
+  state: PullRequestState | IssueState;
+  updatedAt: string;
+  repository: RepoNode;
+}
+
+export interface HistoryCountsResult {
+  pulls: { issueCount: number };
+  issues: { issueCount: number };
+  olderPulls: { issueCount: number };
+  olderIssues: { issueCount: number };
 }
 
 interface LinkedNode {

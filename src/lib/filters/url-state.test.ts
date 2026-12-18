@@ -5,14 +5,12 @@ import {
   normalizeSearch,
   parseIssueQuery,
   parsePullRequestQuery,
-  parseRepoQuery,
   toQueryString,
   toUrlSearchParams,
 } from "./url-state";
 
 const pulls = (text: string) => parsePullRequestQuery(new URLSearchParams(text));
 const issues = (text: string) => parseIssueQuery(new URLSearchParams(text));
-const repos = (text: string) => parseRepoQuery(new URLSearchParams(text));
 
 const DEFAULTS = { state: "OPEN", search: undefined, repo: undefined, sort: "updated-desc", page: 1 };
 
@@ -20,7 +18,6 @@ describe("parsing", () => {
   it("defaults to open items, most recently updated first", () => {
     expect(pulls("")).toEqual(DEFAULTS);
     expect(issues("")).toEqual(DEFAULTS);
-    expect(repos("")).toEqual({ search: undefined, sort: "activity-desc", page: 1 });
   });
 
   it("reads every param", () => {
@@ -31,13 +28,11 @@ describe("parsing", () => {
       sort: "created-asc",
       page: 2,
     });
-    expect(repos("q=web&sort=name-asc&page=3")).toEqual({ search: "web", sort: "name-asc", page: 3 });
   });
 
   it("falls back to defaults for invalid values", () => {
     expect(pulls("state=nope&repo=not-a-repo&sort=random&page=-1&q=%20")).toEqual(DEFAULTS);
     expect(issues("state=merged").state).toBe("OPEN");
-    expect(repos("sort=updated-desc").sort).toBe("activity-desc");
   });
 
   it.each(["0", "1.5", "1e3", "abc", "", "9999999", "-2", " 2"])("treats page=%s as page 1", (page) => {
@@ -73,7 +68,6 @@ describe("normalizeSearch", () => {
 describe("toQueryString", () => {
   it("leaves defaults out", () => {
     expect(toQueryString(pulls(""))).toBe("");
-    expect(toQueryString(repos(""))).toBe("");
   });
 
   it("is readable and survives a round trip", () => {
@@ -83,10 +77,6 @@ describe("toQueryString", () => {
     expect(pulls(text)).toEqual(query);
   });
 
-  it("round-trips repository filters", () => {
-    const query = repos("q=100%25&sort=open-desc&page=4");
-    expect(repos(toQueryString(query))).toEqual(query);
-  });
 });
 
 describe("changeQuery", () => {

@@ -3,10 +3,12 @@
 import { GitPullRequestIcon } from "@primer/octicons-react";
 import { useQuery } from "@tanstack/react-query";
 import { OlderItems } from "@/components/sync/older-items";
+import { NoReposChosen } from "@/components/repos/no-repos-chosen";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { apiFetch } from "@/lib/api/client";
 import { groupInbox } from "@/lib/inbox/group";
 import { queryKeys } from "@/lib/query/keys";
+import { isImporting } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { InboxData } from "@/types/domain";
 import { InboxAside } from "./inbox-aside";
@@ -30,21 +32,17 @@ export function InboxView() {
   }
 
   const { groups, aside } = inbox.data;
-  const isIncomplete = sync.data?.isFirstImport ?? false;
+  const isFilling = sync.data !== undefined && isImporting(sync.data);
   const hasOpen = groups.needs_you.length + groups.waiting.length + groups.draft.length > 0;
 
   if (!hasOpen && aside.activeRepos.length === 0) {
-    // Until the sync status is known, "nothing" might only mean "not imported yet". An
-    // import brings the first items within seconds.
-    if (sync.isPending || (isIncomplete && sync.data?.status !== "error")) return <InboxSkeleton />;
-    return isIncomplete ? (
-      <EmptyState icon={GitPullRequestIcon} title="Your pull requests aren't imported yet">
-        The first import didn&apos;t finish. Refresh to try again.
-      </EmptyState>
-    ) : (
+    // Until the sync status is known, "nothing" might only mean "not loaded yet".
+    if (sync.isPending || isFilling) return <InboxSkeleton />;
+    if (sync.data?.selectedRepos === 0) return <NoReposChosen />;
+    return (
       <>
         <EmptyState icon={GitPullRequestIcon} title="Nothing here yet">
-          Pull requests and issues you open in public repositories appear here.
+          Your pull requests and issues in the repositories you chose appear here.
         </EmptyState>
         <OlderItems />
       </>
@@ -57,12 +55,12 @@ export function InboxView() {
         <GroupSection
           group="needs_you"
           items={groups.needs_you}
-          emptyText={isIncomplete ? "Nothing so far." : "Nothing needs you right now."}
+          emptyText={isFilling ? "Nothing so far." : "Nothing needs you right now."}
         />
         <GroupSection
           group="waiting"
           items={groups.waiting}
-          emptyText={isIncomplete ? "Nothing so far." : "You're not waiting on anyone."}
+          emptyText={isFilling ? "Nothing so far." : "You're not waiting on anyone."}
         />
         {groups.draft.length > 0 && <GroupSection group="draft" items={groups.draft} />}
       </InboxLayout>

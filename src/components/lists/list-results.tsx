@@ -1,17 +1,17 @@
 "use client";
 
-import { DownloadIcon, type Icon, SearchIcon } from "@primer/octicons-react";
+import { type Icon, SearchIcon } from "@primer/octicons-react";
 import { AriaStatus, Button } from "@primer/react";
-import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef } from "react";
 import { ItemListSkeleton } from "@/components/ui/item-row";
 import { OlderItems } from "@/components/sync/older-items";
+import { NoReposChosen } from "@/components/repos/no-repos-chosen";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { pluralize } from "@/lib/format";
+import { isImporting } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
-import type { Paginated } from "@/types/domain";
-import { FilterLink } from "./filter-link";
-import { ListPagination } from "./list-pagination";
+import { LoadMore } from "./load-more";
+import type { InfiniteList } from "./use-infinite-list";
 import type { ListNavigation, ListQuery } from "./use-list-navigation";
 
 interface EmptyText {
@@ -19,11 +19,10 @@ interface EmptyText {
   description?: string;
 }
 
-interface ListResultsProps<T, Query extends ListQuery> {
-  result: UseQueryResult<Paginated<T>, Error>;
+interface ListResultsProps<T extends { id: string }, Query extends ListQuery> {
+  list: InfiniteList<T>;
   navigation: ListNavigation<Query>;
   noun: string;
-  nounPlural?: string;
   icon: Icon;
   /** Nothing to show, and no search or repo filter is hiding anything. */
   empty: EmptyText;
@@ -35,11 +34,10 @@ interface ListResultsProps<T, Query extends ListQuery> {
 }
 
 /** The part of a list page below the filters, in whichever state it is. */
-export function ListResults<T, Query extends ListQuery>({
-  result,
+export function ListResults<T extends { id: string }, Query extends ListQuery>({
+  list,
   navigation,
   noun,
-  nounPlural = `${noun}s`,
   icon,
   empty,
   noMatches,
@@ -48,26 +46,25 @@ export function ListResults<T, Query extends ListQuery>({
 }: ListResultsProps<T, Query>) {
   const sync = useSyncStatus();
   const region = useRef<HTMLDivElement>(null);
-  const { data, isPlaceholderData } = result;
+  const { items, latest, isPlaceholderData, hasNextPage, isFetchingNextPage, isFetchNextPageError } = list;
 
   function renderContent() {
-    if (!data) {
-      if (result.isError) return <ErrorState error={result.error} onRetry={() => void result.refetch()} />;
+    if (!items) {
+      if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
       return <ItemListSkeleton />;
     }
 
-    if (data.items.length > 0) {
+    if (items.length > 0) {
       return (
         <>
-          {children(data.items)}
-          <ListPagination
-            page={data.page}
-            pageSize={data.pageSize}
-            total={data.total}
-            noun={noun}
-            nounPlural={nounPlural}
-            navigation={navigation}
-          />
+          {children(items)}
+          {hasNextPage && (
+            <LoadMore
+              isLoading={isFetchingNextPage}
+              error={isFetchNextPageError ? list.error : null}
+              onLoad={() => void list.fetchNextPage()}
+            />
+          )}
         </>
       );
     }
@@ -76,32 +73,10 @@ export function ListResults<T, Query extends ListQuery>({
     // the sync status is known, "nothing here" could be wrong.
     if (isPlaceholderData || sync.isPending) return <ItemListSkeleton />;
 
-    if (data.total > 0) {
-      const lastPage = Math.ceil(data.total / data.pageSize);
-      return (
-        <EmptyState
-          icon={icon}
-          title={`There is no page ${data.page}`}
-          action={
-            <Button as={FilterLink<Query>} navigation={navigation} change={{ page: lastPage } as Partial<Query>}>
-              {lastPage === 1 ? "Go to the first page" : `Go to page ${lastPage}, the last one`}
-            </Button>
-          }
-        >
-          This list has {pluralize(data.total, noun, nounPlural)} on {pluralize(lastPage, "page")}.
-        </EmptyState>
-      );
-    }
+    if (sync.data?.selectedRepos === 0) return <NoReposChosen />;
 
-    if (sync.data?.isFirstImport) {
-      // The notice above says an import is running, and the newest items arrive within seconds.
-      if (sync.data.status !== "error") return <ItemListSkeleton />;
-      return (
-        <EmptyState icon={DownloadIcon} title="The first import didn't finish">
-          Your {nounPlural} show up here once an import succeeds.
-        </EmptyState>
-      );
-    }
+    // The notice above says an import is running, and the newest items arrive within seconds.
+    if (sync.data && isImporting(sync.data)) return <ItemListSkeleton />;
 
     if (noMatches) {
       return (
@@ -136,20 +111,20 @@ export function ListResults<T, Query extends ListQuery>({
   return (
     <>
       <AriaStatus className="sr-only">
-        {data && !isPlaceholderData && `${pluralize(data.total, noun, nounPlural)} found`}
+        {latest && !isPlaceholderData && `${pluralize(latest.total, noun)} found`}
       </AriaStatus>
       <div
         ref={region}
         tabIndex={-1}
         role="region"
         aria-label="Results"
-        aria-busy={isBusy || result.isPending}
+        aria-busy={isBusy || list.isPending}
         // The delay keeps fast responses from flickering.
         className={`outline-none transition-opacity ${isBusy ? "opacity-60 delay-150" : ""}`}
       >
         {renderContent()}
       </div>
-      {data && <OlderItems />}
+      {items && !hasNextPage && <OlderItems />}
     </>
   );
 }

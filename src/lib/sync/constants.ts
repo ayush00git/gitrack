@@ -2,5 +2,5 @@
 export const STALE_HEARTBEAT_SECONDS = 120;
 /** Automatic syncs are skipped when the last one was more recent than this. */
 export const AUTO_SYNC_AFTER_MS = 5 * 60_000;
-/** How far back the first import goes. The user can ask for the rest. */
-export const DEFAULT_HISTORY_MONTHS = 3;
+/** How far back a first import goes, and how much further each "load older" does. */
+export const HISTORY_MONTHS = 3;

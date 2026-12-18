@@ -9,9 +9,10 @@ const isDue = (overrides: Partial<SyncStatus>) =>
   isAutoSyncDue(
     {
       status: "idle",
-      isFirstImport: false,
+      discoveredAt: ago(60),
+      selectedRepos: 1,
+      pendingRepos: 0,
       historySince: null,
-      isLoadingOlder: false,
       phase: null,
       progress: { done: 0, total: null },
       lastSyncedAt: ago(60),
@@ -28,6 +29,8 @@ it("syncs when nothing happened for five minutes", () => {
   expect(isDue({ lastSyncedAt: null, lastAttemptAt: null })).toBe(true);
   expect(isDue({ lastSyncedAt: ago(4) })).toBe(false);
   expect(isDue({ lastAttemptAt: ago(4) })).toBe(false);
+  expect(isDue({ lastAttemptAt: ago(1), pendingRepos: 1 })).toBe(true);
+  expect(isDue({ lastAttemptAt: ago(1), pendingRepos: 1, status: "error" })).toBe(false);
 });
 
 it("waits while a sync is running, limited or pointless", () => {

@@ -25,6 +25,8 @@
   --color-closed: var(--fgColor-closed);
   --color-draft: var(--fgColor-draft);
   --color-line: var(--borderColor-default);
+  --color-line-accent: var(--borderColor-accent-emphasis);
+  --color-accent-muted: var(--bgColor-accent-muted);
   --color-line-muted: var(--borderColor-muted);
 
   --font-*: initial;

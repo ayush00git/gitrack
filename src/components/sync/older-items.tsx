@@ -9,13 +9,13 @@ import { useSyncStatus } from "@/lib/sync/use-sync-status";
 // In UTC, so the server and the browser agree on the day.
 const dayFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-/** Ends every list: says how far back it goes, and fetches the rest from GitHub on request. */
+/** Ends every list: says how far back it goes, and fetches three more months from GitHub on request. */
 export function OlderItems() {
   const { data: status } = useSyncStatus();
   const start = useStartSync();
   if (!status) return null;
 
-  if (status.isLoadingOlder && status.status === "running") {
+  if (status.phase === "older") {
     return (
       <Centered>
         <span className="flex items-center gap-2">
@@ -26,8 +26,7 @@ export function OlderItems() {
       </Centered>
     );
   }
-  // After a failure the notice above the page explains it and offers another try.
-  if (!status.historySince || status.isFirstImport) return null;
+  if (!status.historySince || status.selectedRepos === 0 || status.pendingRepos > 0) return null;
 
   const isSyncing = status.status === "running";
   return (
@@ -42,7 +41,7 @@ export function OlderItems() {
           if (!isSyncing) start.mutate("older");
         }}
       >
-        {isSyncing ? "Load older items after this sync" : "Load older items"}
+        {isSyncing ? "Load 3 more months after this sync" : "Load 3 more months"}
       </Button>
     </Centered>
   );

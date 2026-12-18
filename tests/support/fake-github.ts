@@ -8,6 +8,7 @@ export const makeRepo = (name: string, id = `R_${name}`): RepoNode => ({
   nameWithOwner: name,
   url: `https://github.com/${name}`,
   isArchived: false,
+  owner: { avatarUrl: "https://a.test/owner" },
 });
 
 export function makePull(repository: RepoNode, number: number, overrides: Partial<OpenPullRequestNode> = {}): OpenPullRequestNode {
@@ -95,6 +96,7 @@ export class FakeGitHub {
           viewer: { databaseId: this.user.githubId, login: this.user.login, name: "Test", avatarUrl: "https://a.test/1" },
         };
       case "Counts":
+      case "HistoryCounts":
         return Object.fromEntries(
           Object.entries(variables).map(([name, search]) => [name, { issueCount: this.find(String(search)).length }]),
         );
@@ -129,11 +131,16 @@ export class FakeGitHub {
   private find(search: string) {
     if (!search.includes(`author:${this.user.login} `) || !search.includes("is:public")) return [];
     const items = search.includes("is:pr") ? this.pulls : this.issues;
+    const [, after, until] = /updated:(\d\S+)\.\.(\S+)/.exec(search) ?? [];
+    const before = /updated:<(\S+)/.exec(search)?.[1];
+    const names = [...search.matchAll(/repo:(\S+)/g)].map(([, name]) => name);
     const since = /updated:>=(\S+)/.exec(search)?.[1];
     const [, from, to] = /created:(\S+)\.\.(\S+)/.exec(search) ?? [];
     return items.filter(
       (item) =>
-        this.repos.some(({ id }) => id === item.repository.id) &&
+        this.repos.some(({ id, nameWithOwner }) => id === item.repository.id && (names.length === 0 || names.includes(nameWithOwner))) &&
+        (!after || !until || (Date.parse(item.updatedAt) >= Date.parse(after) && Date.parse(item.updatedAt) <= Date.parse(until))) &&
+        (!before || Date.parse(item.updatedAt) < Date.parse(before)) &&
         (!search.includes("is:open") || item.state === "OPEN") &&
         (!search.includes("is:closed") || item.state !== "OPEN") &&
         (!since || Date.parse(item.updatedAt) >= Date.parse(since)) &&

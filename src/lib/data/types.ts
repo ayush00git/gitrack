@@ -1,13 +1,12 @@
 import type {
+  ContributedRepo,
   IssueList,
   IssueQuery,
   OpenPullRequest,
   PaletteEntry,
-  Paginated,
   PullRequest,
   PullRequestList,
   PullRequestQuery,
-  RepoQuery,
   RepositoryOverview,
   RepositorySummary,
   SyncStatus,
@@ -21,8 +20,9 @@ export const OVERVIEW_SIZE = 8;
 
 /**
  * Everything pages may read. An instance is bound to one user, and no method
- * takes a user id, so a caller cannot ask for someone else's rows. Items from
- * before the history limit (SyncStatus.historySince) are left out everywhere.
+ * takes a user id, so a caller cannot ask for someone else's rows. Only
+ * listContributedRepos() looks beyond the chosen repos, and items from before the
+ * history limit (SyncStatus.historySince) are left out everywhere.
  */
 export interface UserData {
   /**
@@ -34,12 +34,15 @@ export interface UserData {
   listRecentlyMerged(limit: number): Promise<PullRequest[]>;
   listPullRequests(query: PullRequestQuery): Promise<PullRequestList>;
   listIssues(query: IssueQuery): Promise<IssueList>;
-  listRepositories(query: RepoQuery): Promise<Paginated<RepositorySummary>>;
-  /** Null when the user has nothing in a repo of that name. Ignores case. */
+  /** Every repo the user opened something in, chosen or not, latest first. */
+  listContributedRepos(): Promise<ContributedRepo[]>;
+  /** The chosen repos with the latest activity. */
+  listActiveRepos(limit: number): Promise<RepositorySummary[]>;
+  /** Null when no chosen repo of that name has anything in it. Ignores case. */
   getRepository(nameWithOwner: string): Promise<RepositoryOverview | null>;
-  /** Names of all the user's repos, A to Z, for the repo filter. */
+  /** Names of the chosen repos, A to Z, for the repo filter. */
   listRepoNames(): Promise<string[]>;
-  /** Every PR, issue and repo, newest activity first. */
+  /** Every PR, issue and chosen repo, newest activity first. */
   listPaletteEntries(): Promise<PaletteEntry[]>;
   getSyncStatus(): Promise<SyncStatus>;
 }

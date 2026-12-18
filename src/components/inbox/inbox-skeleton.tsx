@@ -11,7 +11,7 @@ export function InboxSkeleton() {
           <Section title="Recently merged">
             <LinesSkeleton rows={6} height="h-[49px]" />
           </Section>
-          <Section title="Active repositories">
+          <Section title="Your repositories">
             <LinesSkeleton rows={8} height="h-8" />
           </Section>
         </div>

@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 import { getDb } from "@/db/client";
-import { syncStates, users } from "@/db/schema";
+import { repos, syncStates, users } from "@/db/schema";
+import type { RepoNode } from "@/lib/github/types";
+import { toRepoRow } from "@/lib/sync/mapping";
 import { saveTokens } from "@/lib/github/tokens";
 
 export interface TestUser {
@@ -10,9 +12,16 @@ export interface TestUser {
   token: string;
 }
 
-/** Lifts the 3-month limit, so that tests can use fixed dates. */
-export async function allowFullHistory(userId: string): Promise<void> {
-  await getDb().insert(syncStates).values({ userId });
+/**
+ * Puts the user past the repo picker, with these repos chosen. Without a history limit,
+ * so that tests can use fixed dates.
+ */
+export async function chooseRepos(userId: string, nodes: RepoNode[]): Promise<void> {
+  await getDb().insert(syncStates).values({ userId, discoveredAt: new Date() }).onConflictDoNothing();
+  await getDb()
+    .insert(repos)
+    .values(nodes.map((node) => ({ ...toRepoRow(node), userId, isSelected: true })))
+    .onConflictDoNothing();
 }
 
 /** Every test gets its own user, so tests can share one database. */

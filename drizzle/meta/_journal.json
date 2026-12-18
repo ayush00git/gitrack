@@ -15,6 +15,20 @@
       "when": 1797614778196,
       "tag": "0001_history_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797615585918,
+      "tag": "0002_repo_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797615586464,
+      "tag": "0003_repo_discovery",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,11 @@
 import { count, eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { allowFullHistory, createUser, type TestUser } from "./support/db";
+import { chooseRepos, createUser, type TestUser } from "./support/db";
 import { FakeGitHub, makeIssue, makePull, makeRepo } from "./support/fake-github";
 import { getDb } from "@/db/client";
 import { githubTokens, issues, pullRequests, repos, syncStates, users } from "@/db/schema";
 import { getUserData } from "@/lib/data";
+import { saveRepoSelection } from "@/lib/data/selection";
 import { acquireLease } from "@/lib/sync/lease";
 import { runSync } from "@/lib/sync/run";
 
@@ -24,6 +25,7 @@ async function seed(user: TestUser) {
     makePull(own, 3, { title: `${user.login} merged pull`, state: "MERGED", mergedAt: "2026-02-01T00:00:00Z" }),
   ];
   github.issues = [makeIssue(shared, 1, { title: `${user.login} shared issue` }), makeIssue(own, 4, { title: `${user.login} own issue` })];
+  await chooseRepos(user.id, github.repos);
   const run = await acquireLease(db, user.id, "manual");
   await runSync(db, run!, { fetch: github.fetch });
 }
@@ -38,8 +40,6 @@ async function countRows(user: TestUser) {
 beforeEach(async () => {
   alice = await createUser();
   bob = await createUser();
-  await allowFullHistory(alice.id);
-  await allowFullHistory(bob.id);
   await seed(alice);
   await seed(bob);
 });
@@ -53,7 +53,8 @@ it("only ever returns the caller's rows", async () => {
     const foundPulls = await data.listPullRequests({ ...list, state: "OPEN", search: other.login });
     const foundIssues = await data.listIssues({ ...list, state: "OPEN", repo: `${other.login}/own` });
     const issueList = await data.listIssues({ ...list, state: "OPEN" });
-    const repoList = await data.listRepositories({ sort: "name-asc", page: 1 });
+    const activeRepos = await data.listActiveRepos(10);
+    const contributed = await data.listContributedRepos();
     const palette = await data.listPaletteEntries();
     const shared = await data.getRepository("shared/app");
     const merges = await data.listRecentlyMerged(10);
@@ -64,19 +65,30 @@ it("only ever returns the caller's rows", async () => {
     expect(open).toHaveLength(2);
     expect(pulls.counts).toEqual({ OPEN: 2, MERGED: 1, CLOSED: 0 });
     expect(issueList.counts).toEqual({ OPEN: 2, CLOSED: 0 });
-    expect(repoList.items).toHaveLength(2);
-    expect(repoList.items.map(({ pullRequests: totals }) => totals.open)).toEqual([1, 1]);
+    expect(activeRepos.map(({ pullRequests: totals }) => totals.open)).toEqual([1, 1]);
+    expect(contributed).toHaveLength(2);
     expect(await data.listRepoNames()).toHaveLength(2);
     expect(palette).toHaveLength(7);
     expect([foundPulls.items, foundIssues.items, foundPulls.counts.OPEN, foundIssues.counts.OPEN]).toEqual([[], [], 0, 0]);
-    expect(JSON.stringify([shared, merges, open, pulls, issueList, repoList, palette, await data.listRepoNames()])).not.toContain(other.login);
+    expect(JSON.stringify([shared, merges, open, pulls, issueList, activeRepos, contributed, palette, await data.listRepoNames()])).not.toContain(other.login);
   }
+});
+
+it("can't choose or drop another user's repos", async () => {
+  await saveRepoSelection(db, alice.id, ["R_shared/app", `R_${bob.login}/own`]);
+  const chosen = async (user: TestUser) =>
+    (await getUserData(user.id, db).listContributedRepos()).filter(({ isSelected }) => isSelected).map(({ id }) => id).sort();
+  expect(await chosen(alice)).toEqual(["R_shared/app"]);
+  expect(await chosen(bob)).toEqual(["R_shared/app", `R_${bob.login}/own`].sort());
 });
 
 it("keeps sync status apart", async () => {
   await acquireLease(db, alice.id, "manual");
   expect((await getUserData(alice.id, db).getSyncStatus()).status).toBe("running");
   expect((await getUserData(bob.id, db).getSyncStatus()).status).toBe("idle");
+  await saveRepoSelection(db, bob.id, []);
+  expect(await getUserData(bob.id, db).getSyncStatus()).toMatchObject({ selectedRepos: 0, pendingRepos: 0 });
+  expect(await getUserData(alice.id, db).getSyncStatus()).toMatchObject({ selectedRepos: 2 });
 });
 
 it("deletes one user's rows from every table, and none of the other's", async () => {

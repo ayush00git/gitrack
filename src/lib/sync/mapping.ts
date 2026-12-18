@@ -11,6 +11,9 @@ import type {
 import type { ActivityKind, LinkedRef, ReviewState } from "@/types/domain";
 
 export type RepoRow = Omit<typeof repos.$inferInsert, "userId">;
+export type RepoTotals = Required<
+  Pick<RepoRow, "openPulls" | "mergedPulls" | "closedPulls" | "openIssues" | "closedIssues" | "lastContributionAt">
+>;
 export type PullRequestRow = Omit<typeof pullRequests.$inferInsert, "userId">;
 export type IssueRow = Omit<typeof issues.$inferInsert, "userId">;
 
@@ -45,6 +48,7 @@ export function toRepoRow(repo: RepoNode): RepoRow {
     nameWithOwner: repo.nameWithOwner,
     url: repo.url,
     isArchived: repo.isArchived,
+    ownerAvatarUrl: repo.owner.avatarUrl,
     unavailableAt: null,
   };
 }

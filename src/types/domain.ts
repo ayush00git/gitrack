@@ -97,6 +97,18 @@ export interface Issue {
   closingPullRequestsCount: number;
 }
 
+/** A repo the user opened something in, offered in the picker. */
+export interface ContributedRepo {
+  id: string;
+  repo: RepoRef;
+  ownerAvatarUrl: string;
+  isSelected: boolean;
+  pullRequests: { open: number; merged: number; closed: number };
+  issues: { open: number; closed: number };
+  lastContributionAt: string | null;
+}
+
+/** A chosen repo, counted from what was fetched. */
 export interface RepositorySummary {
   id: string;
   repo: RepoRef;
@@ -108,7 +120,6 @@ export interface RepositorySummary {
 /* Lists ------------------------------------------------------------------ */
 
 export type ItemSort = "updated-desc" | "updated-asc" | "created-desc" | "created-asc";
-export type RepoSort = "activity-desc" | "name-asc" | "open-desc" | "merged-desc";
 
 export interface ItemQuery<State extends string> {
   state: State;
@@ -123,12 +134,6 @@ export interface ItemQuery<State extends string> {
 
 export type PullRequestQuery = ItemQuery<PullRequestState>;
 export type IssueQuery = ItemQuery<IssueState>;
-
-export interface RepoQuery {
-  search?: string;
-  sort: RepoSort;
-  page: number;
-}
 
 export interface Paginated<T> {
   items: T[];
@@ -179,7 +184,8 @@ export type PaletteEntry =
 /* Sync ------------------------------------------------------------------- */
 
 export type SyncStatusValue = "idle" | "running" | "error";
-export type SyncPhase = "fetching" | "finishing";
+/** "discovering" lists the repos, "older" goes further back; the rest is a normal sync. */
+export type SyncPhase = "discovering" | "fetching" | "older" | "finishing";
 
 export type SyncErrorCode =
   /** Token expired or revoked: the user must sign in again. */
@@ -196,12 +202,13 @@ export type SyncWarning =
 
 export interface SyncStatus {
   status: SyncStatusValue;
-  /** True until the first import has finished. */
-  isFirstImport: boolean;
+  /** When the list of repos to choose from was last refreshed. */
+  discoveredAt: string | null;
+  selectedRepos: number;
+  /** Chosen repos whose items haven't been fetched yet. */
+  pendingRepos: number;
   /** Items that weren't updated since then are left out; null means nothing is. */
   historySince: string | null;
-  /** The user asked for older items, and they aren't all here yet. */
-  isLoadingOlder: boolean;
   phase: SyncPhase | null;
   progress: { done: number; total: number | null };
   lastSyncedAt: string | null;
