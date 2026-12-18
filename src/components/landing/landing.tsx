@@ -2,6 +2,7 @@ import { AlertIcon } from "@primer/octicons-react";
 import { SignInButton } from "./sign-in-button";
 import { Footer } from "@/components/shell/footer";
 import { Wordmark } from "@/components/shell/wordmark";
+import { stagger } from "@/lib/stagger";
 import { signInWithGitHub } from "@/lib/auth/actions";
 
 /** Auth.js sends the user back here with ?error=<code>. */
@@ -10,8 +11,8 @@ function explainSignInError(code: string): string {
   return "Sign-in didn't work. Try again in a moment.";
 }
 
-function Phrase({ className, children }: { className: string; children: React.ReactNode }) {
-  return <span className={`mark ${className}`}>{children}</span>;
+function Phrase({ index, className, children }: { index: number; className: string; children: React.ReactNode }) {
+  return <span style={stagger(index * 2)} className={`mark swipe ${className}`}>{children}</span>;
 }
 
 export function Landing({ errorCode }: { errorCode?: string }) {
@@ -20,11 +21,11 @@ export function Landing({ errorCode }: { errorCode?: string }) {
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-4 py-6 md:px-8">
         <Wordmark />
         <div className="my-auto py-12">
-          <h1 className="max-w-[14em] text-poster font-semibold tracking-tight">
-            Know which pull requests <Phrase className="block-needs">need you</Phrase>, which are{" "}
-            <Phrase className="block-waiting">waiting</Phrase>, and what got <Phrase className="block-merged">merged</Phrase>.
+          <h1 className="rise max-w-[14em] text-poster font-semibold tracking-tight">
+            Know which pull requests <Phrase index={1} className="block-needs">need you</Phrase>, which are{" "}
+            <Phrase index={2} className="block-waiting">waiting</Phrase>, and what got <Phrase index={3} className="block-merged">merged</Phrase>.
           </h1>
-          <p className="mt-6 max-w-[34rem] text-lg text-fg-muted">
+          <p style={stagger(5)} className="rise mt-6 max-w-[34rem] text-lg text-fg-muted">
             Pick the public repositories you contribute to. gitrack keeps track of everything you opened there.
           </p>
           {errorCode && (
@@ -35,10 +36,10 @@ export function Landing({ errorCode }: { errorCode?: string }) {
               {explainSignInError(errorCode)}
             </p>
           )}
-          <form action={signInWithGitHub} className="mt-8">
+          <form action={signInWithGitHub} style={stagger(7)} className="rise mt-8">
             <SignInButton />
           </form>
-          <p className="mt-8 max-w-[34rem] text-sm text-fg-muted">
+          <p style={stagger(9)} className="rise mt-8 max-w-[34rem] text-sm text-fg-muted">
             Public repositories only. To read private ones, GitHub would make us ask for write access too, so we
             don&apos;t. gitrack reads your public activity and profile, and never changes anything on GitHub.
           </p>

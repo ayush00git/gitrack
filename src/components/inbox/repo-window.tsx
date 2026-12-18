@@ -59,7 +59,7 @@ export function RepoWindow({ name, onClose }: { name: string; onClose: () => voi
       onClose={() => {
         if (ref.current && !ref.current.open) onClose();
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none scale-100 outline-none overflow-y-auto bg-canvas p-0 text-fg opacity-100 transition-[opacity,scale] duration-150 starting:scale-[0.98] starting:opacity-0"
+      className="m-0 h-dvh max-h-none w-screen max-w-none translate-y-0 outline-none overflow-y-auto bg-canvas p-0 text-fg opacity-100 transition-[opacity,translate] duration-300 ease-out starting:translate-y-10 starting:opacity-0"
     >
       <div className="sticky top-0 z-10 bg-canvas">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 md:px-8">

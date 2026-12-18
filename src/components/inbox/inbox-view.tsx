@@ -64,8 +64,9 @@ export function InboxView() {
       <InboxHeadline totals={totals} chosen={group} onChoose={setGroup} />
       {shown.length > 0 ? (
         <WallGrid>
-          {shown.map((card) => (
-            <RepoTile key={card.summary.id} card={card} onOpen={repoWindow.open} />
+          {shown.map((card, index) => (
+            // Keyed by filter too, so that choosing one brings its repos in afresh.
+            <RepoTile key={`${group}-${card.summary.id}`} index={index} card={card} onOpen={repoWindow.open} />
           ))}
         </WallGrid>
       ) : (
@@ -84,8 +85,8 @@ export function InboxView() {
             Quiet right now
           </h2>
           <div className="flex flex-wrap gap-2">
-            {quiet.map((summary) => (
-              <QuietTile key={summary.id} summary={summary} onOpen={repoWindow.open} />
+            {quiet.map((summary, index) => (
+              <QuietTile key={summary.id} index={index} summary={summary} onOpen={repoWindow.open} />
             ))}
           </div>
         </section>

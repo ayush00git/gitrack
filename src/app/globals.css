@@ -223,6 +223,49 @@ html[data-color-mode][data-light-theme][data-dark-theme] {
   white-space: nowrap;
 }
 
+/*
+ * Entrances. They run once when an element appears, never on a refresh, and only
+ * fill backwards, so hover effects work as soon as they end.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1.25rem;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes swipe {
+  from {
+    background-size: 0% 100%;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+/* Set --i to an element's position to have a group arrive one after another. */
+.rise {
+  animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i, 0) * 55ms) backwards;
+}
+.fade {
+  animation: fade 350ms ease-out calc(var(--i, 0) * 30ms) backwards;
+}
+.pop {
+  animation: pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+/* The colour is drawn behind the words like a highlighter. */
+.mark.swipe {
+  background: linear-gradient(var(--block-fill), var(--block-fill)) no-repeat left / 100% 100%;
+  animation: swipe 600ms cubic-bezier(0.6, 0, 0.2, 1) calc(150ms + var(--i, 0) * 180ms) backwards;
+}
+
 select,
 input {
   font-family: inherit;
@@ -289,6 +332,7 @@ input {
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }

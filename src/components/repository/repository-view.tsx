@@ -18,6 +18,7 @@ import { repoPath } from "@/lib/filters/repo-path";
 import { pluralize } from "@/lib/format";
 import { groupInbox } from "@/lib/inbox/group";
 import { queryKeys } from "@/lib/query/keys";
+import { stagger } from "@/lib/stagger";
 import { isImporting } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { RepositoryOverview } from "@/types/domain";
@@ -69,7 +70,7 @@ function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWind
   return (
     <>
       {!isWindow && <RepositoryBreadcrumb />}
-      <header className={`mb-12 flex flex-wrap items-end justify-between gap-6 rounded-block p-6 md:p-10 ${blockOf(Object.values(groups).flat())}`}>
+      <header className={`rise mb-12 flex flex-wrap items-end justify-between gap-6 rounded-block p-6 md:p-10 ${blockOf(Object.values(groups).flat())}`}>
         <div className="min-w-0">
           <h1 className="font-semibold tracking-tight [overflow-wrap:anywhere]">
             <span className="block text-lg font-normal tracking-normal text-fg-muted">
@@ -94,7 +95,7 @@ function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWind
       </header>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-2 lg:gap-16">
-        <div className="flex min-w-0 flex-col gap-10">
+        <div style={stagger(3)} className="rise flex min-w-0 flex-col gap-10">
           {overview.openPullRequests.length === 0 && (
             <Section title="Open pull requests" count={0}>
               <p className="text-sm text-fg-muted">You have no open pull requests here.</p>
@@ -122,7 +123,7 @@ function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWind
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-10">
+        <div style={stagger(5)} className="rise flex min-w-0 flex-col gap-10">
           <Section
             title="Open issues"
             count={issues.open}

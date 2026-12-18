@@ -1,6 +1,7 @@
 import { Avatar } from "@primer/react";
 import Link from "next/link";
 import { repoPath } from "@/lib/filters/repo-path";
+import { stagger } from "@/lib/stagger";
 import type { InboxItem } from "@/lib/inbox/group";
 import type { WallCard } from "@/lib/inbox/repo-wall";
 import type { RepositorySummary } from "@/types/domain";
@@ -34,14 +35,23 @@ function TileLink({ name, onOpen, className, children }: TileLinkProps) {
 }
 
 /** One repo with its open PRs, as a block in the colour of its most urgent one. */
-export function RepoTile({ card: { summary, items }, onOpen }: { card: WallCard; onOpen: (name: string) => void }) {
+export function RepoTile({
+  card: { summary, items },
+  index,
+  onOpen,
+}: {
+  card: WallCard;
+  index: number;
+  onOpen: (name: string) => void;
+}) {
   const { repo } = summary;
   const [owner, name] = repo.nameWithOwner.split("/");
   const hidden = items.length - ITEMS_PER_TILE;
   return (
     <section
       aria-label={repo.nameWithOwner}
-      className={`relative flex min-h-56 flex-col gap-6 rounded-block p-5 transition-transform duration-150 hover:-translate-y-0.5 md:p-6 ${blockOf(items)}`}
+      style={stagger(index + 2)}
+      className={`rise relative flex min-h-56 flex-col gap-6 rounded-block p-5 transition-[translate] duration-150 hover:-translate-y-0.5 md:p-6 ${blockOf(items)}`}
     >
       <div className="flex items-start gap-3">
         <h2 className="min-w-0 flex-1">
@@ -92,10 +102,10 @@ function TileItem({ item: { pullRequest, reason } }: { item: InboxItem }) {
 }
 
 /** A repo without open PRs: just its name, because there is nothing to do. */
-export function QuietTile({ summary, onOpen }: { summary: RepositorySummary; onOpen: (name: string) => void }) {
+export function QuietTile({ summary, index, onOpen }: { summary: RepositorySummary; index: number; onOpen: (name: string) => void }) {
   const { repo } = summary;
   return (
-    <div className="relative flex items-center gap-2.5 rounded-full bg-block py-2 pr-4 pl-2 hover:bg-hover">
+    <div style={stagger(index)} className="fade relative flex items-center gap-2.5 rounded-full bg-block py-2 pr-4 pl-2 hover:bg-hover">
       <Avatar src={summary.ownerAvatarUrl} size={24} alt="" />
       <TileLink name={repo.nameWithOwner} onOpen={onOpen} className="max-w-64 truncate text-base">
         {repo.nameWithOwner.split("/")[1]}

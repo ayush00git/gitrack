@@ -34,7 +34,7 @@ export const RepoCard = memo(function RepoCard({ item, login, isChecked, onToggl
   ];
   return (
     <label
-      className={`flex h-full min-h-48 cursor-pointer flex-col gap-4 rounded-block p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isChecked ? "block-ink" : "bg-block hover:bg-hover"}`}
+      className={`flex h-full min-h-48 cursor-pointer flex-col gap-4 rounded-block p-5 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isChecked ? "block-ink" : "bg-block hover:bg-hover"}`}
     >
       <span className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
@@ -45,7 +45,7 @@ export const RepoCard = memo(function RepoCard({ item, login, isChecked, onToggl
         </span>
         {/* The tick takes the avatar's place. The real checkbox is there for keyboards and screen readers. */}
         <span className="relative flex size-10 shrink-0 items-center justify-center">
-          {isChecked ? <CheckCircleFillIcon size={32} /> : <Avatar src={item.ownerAvatarUrl} size={40} square alt="" />}
+          {isChecked ? <CheckCircleFillIcon size={32} className="pop" /> : <Avatar src={item.ownerAvatarUrl} size={40} square alt="" />}
           <input
             type="checkbox"
             className="sr-only"

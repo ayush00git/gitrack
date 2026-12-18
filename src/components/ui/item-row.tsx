@@ -17,7 +17,7 @@ interface ItemRowProps {
 /** One PR or issue, laid out like a GitHub list row. Render inside <ItemList>. */
 export function ItemRow({ icon, repo, number, title, href, meta, trailing }: ItemRowProps) {
   return (
-    <li className="relative flex gap-3 rounded-lg px-3 py-3 hover:bg-hover">
+    <li className="fade relative flex gap-3 rounded-lg px-3 py-3 hover:bg-hover">
       <span className="flex h-6 shrink-0 items-center">{icon}</span>
       <div className="min-w-0 flex-1">
         <a

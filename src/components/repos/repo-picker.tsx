@@ -12,6 +12,7 @@ import { apiFetch } from "@/lib/api/client";
 import { pluralize } from "@/lib/format";
 import { queryKeys } from "@/lib/query/keys";
 import { filterRepos, type RepoOrder } from "@/lib/repos/filter-repos";
+import { stagger } from "@/lib/stagger";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { ContributedRepo } from "@/types/domain";
 import { RepoCard } from "./repo-card";
@@ -83,9 +84,9 @@ export function RepoPicker({ login }: { login: string }) {
   } else if (shown.length > 0) {
     content = (
       <RepoGrid>
-        {shown.map((item) => (
+        {shown.map((item, index) => (
           // Cards outside the screen aren't laid out until they get close.
-          <li key={item.id} className="[contain-intrinsic-size:auto_198px] [content-visibility:auto]">
+          <li key={item.id} style={stagger(index)} className="rise [contain-intrinsic-size:auto_198px] [content-visibility:auto]">
             <RepoCard item={item} login={login} isChecked={isChosen(item)} onToggle={toggle} />
           </li>
         ))}
