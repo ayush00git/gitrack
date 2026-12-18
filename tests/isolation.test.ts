@@ -1,0 +1,85 @@
+import { count, eq } from "drizzle-orm";
+import { beforeEach, expect, it } from "vitest";
+import { createUser, type TestUser } from "./support/db";
+import { FakeGitHub, makeIssue, makePull, makeRepo } from "./support/fake-github";
+import { getDb } from "@/db/client";
+import { githubTokens, issues, pullRequests, repos, syncStates, users } from "@/db/schema";
+import { getUserData } from "@/lib/data";
+import { acquireLease } from "@/lib/sync/lease";
+import { runSync } from "@/lib/sync/run";
+
+const db = getDb();
+let alice: TestUser;
+let bob: TestUser;
+
+/** Both users share the repo and the GitHub ids of its items; each also has a repo of their own. */
+async function seed(user: TestUser) {
+  const github = new FakeGitHub(user);
+  const shared = makeRepo("shared/app");
+  const own = makeRepo(`${user.login}/own`);
+  github.repos = [shared, own];
+  github.pulls = [
+    makePull(shared, 1, { title: `${user.login} shared pull` }),
+    makePull(own, 2, { title: `${user.login} own pull` }),
+    makePull(own, 3, { title: `${user.login} merged pull`, state: "MERGED" }),
+  ];
+  github.issues = [makeIssue(shared, 1, { title: `${user.login} shared issue` }), makeIssue(own, 4, { title: `${user.login} own issue` })];
+  const run = await acquireLease(db, user.id, "manual");
+  await runSync(db, run!, { fetch: github.fetch });
+}
+
+async function countRows(user: TestUser) {
+  const tables = [repos, pullRequests, issues, syncStates, githubTokens];
+  const totals = await Promise.all(tables.map((table) => db.select({ n: count() }).from(table).where(eq(table.userId, user.id))));
+  const [account] = await db.select({ n: count() }).from(users).where(eq(users.id, user.id));
+  return [account?.n, ...totals.map(([row]) => row?.n)];
+}
+
+beforeEach(async () => {
+  alice = await createUser();
+  bob = await createUser();
+  await seed(alice);
+  await seed(bob);
+});
+
+it("only ever returns the caller's rows", async () => {
+  for (const [user, other] of [[alice, bob], [bob, alice]] as const) {
+    const data = getUserData(user.id, db);
+    const list = { sort: "updated-desc", page: 1 } as const;
+    const open = await data.listOpenPullRequests();
+    const pulls = await data.listPullRequests({ ...list, state: "OPEN" });
+    const foundPulls = await data.listPullRequests({ ...list, state: "OPEN", search: other.login });
+    const foundIssues = await data.listIssues({ ...list, state: "OPEN", repo: `${other.login}/own` });
+    const issueList = await data.listIssues({ ...list, state: "OPEN" });
+    const repoList = await data.listRepositories({ sort: "name-asc", page: 1 });
+    const palette = await data.listPaletteEntries();
+
+    expect(open).toHaveLength(2);
+    expect(pulls.counts).toEqual({ OPEN: 2, MERGED: 1, CLOSED: 0 });
+    expect(issueList.counts).toEqual({ OPEN: 2, CLOSED: 0 });
+    expect(repoList.items).toHaveLength(2);
+    expect(repoList.items.map(({ pullRequests: totals }) => totals.open)).toEqual([1, 1]);
+    expect(await data.listRepoNames()).toHaveLength(2);
+    expect(palette).toHaveLength(7);
+    expect([foundPulls.items, foundIssues.items, foundPulls.counts.OPEN, foundIssues.counts.OPEN]).toEqual([[], [], 0, 0]);
+    expect(JSON.stringify([open, pulls, issueList, repoList, palette, await data.listRepoNames()])).not.toContain(other.login);
+  }
+});
+
+it("keeps sync status apart", async () => {
+  await acquireLease(db, alice.id, "manual");
+  expect((await getUserData(alice.id, db).getSyncStatus()).status).toBe("running");
+  expect((await getUserData(bob.id, db).getSyncStatus()).status).toBe("idle");
+});
+
+it("deletes one user's rows from every table, and none of the other's", async () => {
+  expect(await countRows(alice)).toEqual([1, 2, 3, 2, 1, 1]);
+  await db.delete(users).where(eq(users.id, alice.id));
+  expect(await countRows(alice)).toEqual([0, 0, 0, 0, 0, 0]);
+  expect(await countRows(bob)).toEqual([1, 2, 3, 2, 1, 1]);
+});
+
+it("can't point one user's item at another user's repo", async () => {
+  const [row] = await db.select().from(pullRequests).where(eq(pullRequests.userId, alice.id)).limit(1);
+  await expect(db.insert(pullRequests).values({ ...row!, githubId: "PR_x", repoGithubId: `R_${bob.login}/own` })).rejects.toThrow();
+});

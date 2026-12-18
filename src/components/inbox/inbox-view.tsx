@@ -15,9 +15,6 @@ import { InboxRow } from "./inbox-row";
 import { GROUP_TITLES, InboxSection, InboxSections } from "./inbox-section";
 import { InboxSkeleton } from "./inbox-skeleton";
 
-/** Queries are invalidated only when a sync ends, so poll to fill in during the first import. */
-const IMPORT_POLL_MS = 3_000;
-
 export function InboxView() {
   const sync = useSyncStatus();
   const importing = isImporting(sync.data);
@@ -25,7 +22,6 @@ export function InboxView() {
     queryKey: queryKeys.inbox,
     queryFn: ({ signal }) => apiFetch<OpenPullRequest[]>("/api/inbox", { signal }),
     select: groupInbox,
-    refetchInterval: importing ? IMPORT_POLL_MS : false,
   });
 
   // Data already on screen stays there when a background refetch fails.
