@@ -82,11 +82,11 @@ describe("searchEntries", () => {
 });
 
 describe("indexEntries", () => {
-  it("links items to GitHub and repos to their list in gitrack", () => {
+  it("links items to GitHub and repos to their page in gitrack", () => {
     const hrefs = Object.fromEntries(index.map(({ entry, href }) => [entry.id, href]));
     expect(hrefs["pull-acme/web-123"]).toBe("https://github.com/acme/web/pull/123");
-    expect(hrefs["repo-acme/web"]).toBe("/pulls?repo=acme/web");
-    expect(hrefs["repo-tools/cli"]).toBe("/pulls?repo=tools/cli");
-    expect(hrefs["repo-solo/notes"]).toBe("/issues?repo=solo/notes");
+    expect(hrefs["repo-acme/web"]).toBe("/repositories/acme/web");
+    expect(hrefs["repo-tools/cli"]).toBe("/repositories/tools/cli");
+    expect(hrefs["repo-solo/notes"]).toBe("/repositories/solo/notes");
   });
 });

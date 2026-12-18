@@ -13,7 +13,7 @@ function explainSignInError(code: string): string {
 export function Landing({ errorCode }: { errorCode?: string }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto flex w-full max-w-[1012px] flex-1 flex-col px-4 py-6 md:px-6">
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-4 py-6 md:px-6">
         <Wordmark />
         <div className="my-auto max-w-[36rem] py-12">
           <h1 className="text-xl font-semibold text-balance">Every pull request and issue you&apos;ve opened, in one place</h1>

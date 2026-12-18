@@ -137,13 +137,38 @@ export interface Paginated<T> {
   total: number;
 }
 
+export interface RepoCount {
+  name: string;
+  count: number;
+}
+
 /** Tab counts respect search and repo but not state, so tabs show where matches are. */
 export interface ItemList<T, State extends string> extends Paginated<T> {
   counts: Record<State, number>;
+  /** The repos with most matches for the search and state, whatever repo is chosen. */
+  topRepos: RepoCount[];
 }
 
 export type PullRequestList = ItemList<PullRequest, PullRequestState>;
 export type IssueList = ItemList<Issue, IssueState>;
+
+export interface InboxData {
+  /** Every open PR somebody can act on. */
+  pullRequests: OpenPullRequest[];
+  recentlyMerged: PullRequest[];
+  activeRepos: RepositorySummary[];
+}
+
+/** One repo on its own page. The totals are in `summary`. */
+export interface RepositoryOverview {
+  summary: RepositorySummary;
+  /** All of them. */
+  openPullRequests: OpenPullRequest[];
+  /** The latest few. */
+  finishedPullRequests: PullRequest[];
+  openIssues: Issue[];
+  closedIssues: Issue[];
+}
 
 /** Compact entry for the command palette. */
 export type PaletteEntry =

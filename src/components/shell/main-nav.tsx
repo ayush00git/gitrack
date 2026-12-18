@@ -12,17 +12,24 @@ const ITEMS = [
   { href: "/repositories", label: "Repositories", icon: <RepoIcon /> },
 ];
 
+/** A page below a section, such as one repository, still marks the section. */
+function isCurrent(href: string, pathname: string) {
+  if (pathname === href) return "page";
+  return href !== "/" && pathname.startsWith(`${href}/`) ? "true" : undefined;
+}
+
 export function MainNav() {
   const pathname = usePathname();
+  // The header draws the line below, so the shadow would double it.
   return (
-    <UnderlineNav aria-label="Main" variant="flush">
+    <UnderlineNav aria-label="Main" variant="flush" className="[box-shadow:none]!">
       {ITEMS.map(({ href, label, icon }) => (
         <UnderlineNav.Item
           key={href}
           as={Link}
           href={href}
           leadingVisual={icon}
-          aria-current={pathname === href ? "page" : undefined}
+          aria-current={isCurrent(href, pathname)}
         >
           {label}
         </UnderlineNav.Item>

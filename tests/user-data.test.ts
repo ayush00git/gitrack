@@ -182,3 +182,61 @@ describe("repositories", () => {
 it("reports a user who never synced", async () => {
   expect(await data.getSyncStatus()).toMatchObject({ status: "idle", isFirstImport: true, lastSyncedAt: null, error: null });
 });
+
+describe("repositories on their own", () => {
+  it("returns everything of one repo, whatever the case of its name", async () => {
+    await addRepo("acme/App");
+    await addRepo("acme/other");
+    await addPull("acme/App", 1);
+    for (let number = 2; number < 14; number++) await addPull("acme/App", number, { state: "MERGED", updatedAt: day(number) });
+    await addIssue("acme/App", 20, { updatedAt: day(25) });
+    await addIssue("acme/App", 21, { state: "CLOSED" });
+    await addPull("acme/other", 99);
+
+    const found = await data.getRepository("ACME/app");
+    expect(found?.summary).toMatchObject({
+      pullRequests: { open: 1, merged: 12, closed: 0 },
+      issues: { open: 1, closed: 1 },
+      lastActivityAt: day(25).toISOString(),
+    });
+    expect(found?.openPullRequests.map(({ number }) => number)).toEqual([1]);
+    expect(found?.finishedPullRequests.map(({ number }) => number)).toEqual([13, 12, 11, 10, 9, 8, 7, 6]);
+    expect([found?.openIssues.length, found?.closedIssues.length]).toEqual([1, 1]);
+  });
+
+  it("returns null for a repo without items, an unknown one, and someone else's", async () => {
+    await addRepo("acme/empty");
+    await addRepo("acme/app");
+    await addPull("acme/app", 1);
+    const stranger = getUserData((await createUser()).id, db);
+    expect(await data.getRepository("acme/empty")).toBeNull();
+    expect(await data.getRepository("acme/nope")).toBeNull();
+    expect(await stranger.getRepository("acme/app")).toBeNull();
+  });
+
+  it("counts top repos for the state and search, whatever repo is chosen", async () => {
+    await addRepo("a/one");
+    await addRepo("b/two");
+    await addPull("a/one", 1, { title: "fix" });
+    await addPull("b/two", 2, { title: "fix" });
+    await addPull("b/two", 3);
+    await addPull("b/two", 4, { state: "MERGED" });
+    const query = { state: "OPEN", sort: "updated-desc", page: 1 } as const;
+    const all = [{ name: "b/two", count: 2 }, { name: "a/one", count: 1 }];
+    expect((await data.listPullRequests(query)).topRepos).toEqual(all);
+    expect((await data.listPullRequests({ ...query, repo: "a/one" })).topRepos).toEqual(all);
+    expect((await data.listPullRequests({ ...query, search: "fix" })).topRepos).toEqual([
+      { name: "a/one", count: 1 },
+      { name: "b/two", count: 1 },
+    ]);
+  });
+
+  it("lists the latest merges first", async () => {
+    await addRepo("acme/app");
+    await addPull("acme/app", 1, { state: "MERGED", mergedAt: day(3), updatedAt: day(9) });
+    await addPull("acme/app", 2, { state: "MERGED", mergedAt: day(5) });
+    await addPull("acme/app", 3, { state: "CLOSED", closedAt: day(6) });
+    expect((await data.listRecentlyMerged(5)).map(({ number }) => number)).toEqual([2, 1]);
+    expect(await data.listRecentlyMerged(1)).toHaveLength(1);
+  });
+});

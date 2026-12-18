@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNull, max, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, max, ne, or, sql, type SQL } from "drizzle-orm";
 import { toIssue, toOpenPullRequest, toPullRequest, toRepoRef } from "./mappers";
 import { readSyncStatus } from "./sync-status";
-import { PAGE_SIZE, type UserData } from "./types";
+import { OVERVIEW_SIZE, PAGE_SIZE, TOP_REPOS, type UserData } from "./types";
 import { getDb, type Database } from "@/db/client";
 import { issues, pullRequests, repos } from "@/db/schema";
 import type { IssueState, ItemQuery, ItemSort, PaletteEntry, PullRequestState, RepoSort } from "@/types/domain";
@@ -40,6 +40,19 @@ function itemOrder(table: ItemTable, sort: ItemSort): SQL[] {
   return [direction(column), direction(table.githubId)];
 }
 
+/** The repos with most rows of a list, before its repo filter. */
+async function listTopRepos(db: Database, table: ItemTable, userId: string, query: Pick<ItemQuery<string>, "search" | "state">) {
+  const total = count();
+  return db
+    .select({ name: repos.nameWithOwner, count: total })
+    .from(table)
+    .innerJoin(repos, and(eq(repos.userId, table.userId), eq(repos.githubId, table.repoGithubId)))
+    .where(and(itemFilters(table, userId, { search: query.search }), sql`${table.state} = ${query.state}`))
+    .groupBy(repos.nameWithOwner)
+    .orderBy(desc(total), asc(sql`lower(${repos.nameWithOwner})`))
+    .limit(TOP_REPOS);
+}
+
 const pageNumber = (page: number) => Math.max(1, Math.floor(page));
 const pageOffset = (page: number) => (pageNumber(page) - 1) * PAGE_SIZE;
 
@@ -73,9 +86,20 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       return rows.map(({ pull, repo }) => toOpenPullRequest(pull, repo));
     },
 
+    async listRecentlyMerged(limit) {
+      const rows = await db
+        .select({ pull: pullRequests, repo: repos })
+        .from(pullRequests)
+        .innerJoin(repos, repoOfPull)
+        .where(and(eq(pullRequests.userId, userId), eq(pullRequests.state, "MERGED"), isNotNull(pullRequests.mergedAt)))
+        .orderBy(desc(pullRequests.mergedAt), desc(pullRequests.githubId))
+        .limit(limit);
+      return rows.map(({ pull, repo }) => toPullRequest(pull, repo));
+    },
+
     async listPullRequests(query) {
       const filters = itemFilters(pullRequests, userId, query);
-      const [rows, totals] = await Promise.all([
+      const [rows, totals, topRepos] = await Promise.all([
         db
           .select({ pull: pullRequests, repo: repos })
           .from(pullRequests)
@@ -90,6 +114,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           .innerJoin(repos, repoOfPull)
           .where(filters)
           .groupBy(pullRequests.state),
+        listTopRepos(db, pullRequests, userId, query),
       ]);
       const counts = countsByState<PullRequestState>(["OPEN", "MERGED", "CLOSED"], totals);
       return {
@@ -98,12 +123,13 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         pageSize: PAGE_SIZE,
         total: counts[query.state],
         counts,
+        topRepos,
       };
     },
 
     async listIssues(query) {
       const filters = itemFilters(issues, userId, query);
-      const [rows, totals] = await Promise.all([
+      const [rows, totals, topRepos] = await Promise.all([
         db
           .select({ issue: issues, repo: repos })
           .from(issues)
@@ -118,6 +144,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
           .innerJoin(repos, repoOfIssue)
           .where(filters)
           .groupBy(issues.state),
+        listTopRepos(db, issues, userId, query),
       ]);
       const counts = countsByState<IssueState>(["OPEN", "CLOSED"], totals);
       return {
@@ -126,6 +153,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         pageSize: PAGE_SIZE,
         total: counts[query.state],
         counts,
+        topRepos,
       };
     },
 
@@ -207,6 +235,70 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         page: pageNumber(query.page),
         pageSize: PAGE_SIZE,
         total: totals[0]?.total ?? 0,
+      };
+    },
+
+    async getRepository(nameWithOwner) {
+      // A deleted repo's name can be in use again; the one that still exists wins.
+      const [repo] = await db
+        .select()
+        .from(repos)
+        .where(and(eq(repos.userId, userId), eq(sql`lower(${repos.nameWithOwner})`, nameWithOwner.toLowerCase())))
+        .orderBy(sql`${repos.unavailableAt} desc nulls first`)
+        .limit(1);
+      if (!repo) return null;
+
+      const isPullHere = and(eq(pullRequests.userId, userId), eq(pullRequests.repoGithubId, repo.githubId));
+      const isIssueHere = and(eq(issues.userId, userId), eq(issues.repoGithubId, repo.githubId));
+      const latestIssues = (state: IssueState) =>
+        db
+          .select()
+          .from(issues)
+          .where(and(isIssueHere, eq(issues.state, state)))
+          .orderBy(...itemOrder(issues, "updated-desc"))
+          .limit(OVERVIEW_SIZE);
+      const [openPulls, finishedPulls, openIssues, closedIssues, pullTotals, issueTotals] = await Promise.all([
+        db
+          .select()
+          .from(pullRequests)
+          .where(and(isPullHere, eq(pullRequests.state, "OPEN")))
+          .orderBy(...itemOrder(pullRequests, "updated-desc")),
+        db
+          .select()
+          .from(pullRequests)
+          .where(and(isPullHere, ne(pullRequests.state, "OPEN")))
+          .orderBy(...itemOrder(pullRequests, "updated-desc"))
+          .limit(OVERVIEW_SIZE),
+        latestIssues("OPEN"),
+        latestIssues("CLOSED"),
+        db
+          .select({ state: pullRequests.state, total: count(), lastAt: max(pullRequests.updatedAt) })
+          .from(pullRequests)
+          .where(isPullHere)
+          .groupBy(pullRequests.state),
+        db
+          .select({ state: issues.state, total: count(), lastAt: max(issues.updatedAt) })
+          .from(issues)
+          .where(isIssueHere)
+          .groupBy(issues.state),
+      ]);
+      const activity = [...pullTotals, ...issueTotals].map(({ lastAt }) => lastAt?.getTime() ?? 0);
+      if (activity.length === 0) return null;
+
+      const pulls = countsByState<PullRequestState>(["OPEN", "MERGED", "CLOSED"], pullTotals);
+      const issueCounts = countsByState<IssueState>(["OPEN", "CLOSED"], issueTotals);
+      return {
+        summary: {
+          id: repo.githubId,
+          repo: toRepoRef(repo),
+          pullRequests: { open: pulls.OPEN, merged: pulls.MERGED, closed: pulls.CLOSED },
+          issues: { open: issueCounts.OPEN, closed: issueCounts.CLOSED },
+          lastActivityAt: new Date(Math.max(...activity)).toISOString(),
+        },
+        openPullRequests: openPulls.map((row) => toOpenPullRequest(row, repo)),
+        finishedPullRequests: finishedPulls.map((row) => toPullRequest(row, repo)),
+        openIssues: openIssues.map((row) => toIssue(row, repo)),
+        closedIssues: closedIssues.map((row) => toIssue(row, repo)),
       };
     },
 

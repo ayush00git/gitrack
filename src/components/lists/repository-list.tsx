@@ -78,60 +78,54 @@ export function RepositoryList({ query }: { query: RepoQuery }) {
 /** Laid out like ItemRow, whose skeleton it shares, but the main link stays in gitrack. */
 function RepositoryRow({ item }: { item: RepositorySummary }) {
   const { repo, pullRequests, issues } = item;
-  const hasPullRequests = pullRequests.open + pullRequests.merged + pullRequests.closed > 0;
-  const hasIssues = issues.open + issues.closed > 0;
+  const counts = [
+    { icon: GitPullRequestIcon, className: "text-open", label: `${count(pullRequests.open)} open` },
+    { icon: GitMergeIcon, className: "text-done", label: `${count(pullRequests.merged)} merged` },
+    { icon: GitPullRequestClosedIcon, className: "text-closed", label: `${count(pullRequests.closed)} closed` },
+    { icon: IssueOpenedIcon, className: "text-open", label: pluralize(issues.open, "open issue") },
+    { icon: IssueClosedIcon, className: "text-done", label: pluralize(issues.closed, "closed issue") },
+  ];
   return (
-    <li className="relative flex gap-3 rounded-md px-2 py-3 hover:bg-hover sm:px-3">
-      <span className="flex h-6 shrink-0 items-center text-fg-muted">
+    <li className="relative flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2.5 hover:bg-hover">
+      <span className="flex h-[21px] shrink-0 items-center text-fg-muted">
         <RepoIcon />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <Link
-          href={repoPath(repo.nameWithOwner, { hasPullRequests, hasIssues })}
+          href={repoPath(repo.nameWithOwner)}
           prefetch={false}
-          className="text-base font-semibold text-fg [overflow-wrap:anywhere] before:absolute before:inset-0 before:rounded-md hover:text-accent"
+          className="text-sm font-semibold text-fg [overflow-wrap:anywhere] before:absolute before:inset-0 before:rounded-md hover:text-accent"
         >
           {repo.nameWithOwner}
         </Link>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
-          {hasPullRequests && (
-            <>
-              <span className="sr-only">Pull requests:</span>
-              <StatusText icon={GitPullRequestIcon} className="text-open" label={`${count(pullRequests.open)} open`} />
-              <StatusText icon={GitMergeIcon} className="text-done" label={`${count(pullRequests.merged)} merged`} />
-              <StatusText
-                icon={GitPullRequestClosedIcon}
-                className="text-closed"
-                label={`${count(pullRequests.closed)} closed`}
-              />
-            </>
-          )}
-          {hasIssues && (
-            <>
-              <StatusText icon={IssueOpenedIcon} className="text-open" label={pluralize(issues.open, "open issue")} />
-              <StatusText
-                icon={IssueClosedIcon}
-                className="text-done"
-                label={pluralize(issues.closed, "closed issue")}
-              />
-            </>
-          )}
-          <span>
-            Active <TimeAgo date={item.lastActivityAt} />
-          </span>
+        <span className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
           <AvailabilityNote isUnavailable={repo.isUnavailable} isArchived={repo.isArchived} />
-        </div>
+        </span>
       </div>
-      {!repo.isUnavailable && (
-        <a
-          href={repo.url}
-          className="relative z-1 flex h-6 shrink-0 items-center gap-1 text-xs text-fg-muted hover:text-accent"
-        >
-          <MarkGithubIcon size={14} />
-          GitHub
-          <span className="sr-only">: {repo.nameWithOwner}</span>
-        </a>
-      )}
+      {/* Columns on wide screens, a second line on narrow ones. */}
+      <div className="order-last flex basis-full flex-wrap gap-x-3 gap-y-1 pl-7 text-xs text-fg-muted lg:order-none lg:basis-auto lg:flex-nowrap lg:gap-x-4 lg:pl-0">
+        <span className="sr-only">Pull requests:</span>
+        {counts.map(({ label, ...visual }, index) => (
+          <span key={index} className={index < 3 ? "lg:w-20" : "lg:w-28"}>
+            <StatusText {...visual} label={label} />
+          </span>
+        ))}
+        <span className="lg:w-28 lg:text-right">
+          Active <TimeAgo date={item.lastActivityAt} />
+        </span>
+      </div>
+      <div className="flex shrink-0 justify-end lg:w-16">
+        {!repo.isUnavailable && (
+          <a
+            href={repo.url}
+            className="relative z-1 flex h-[21px] items-center gap-1 text-xs text-fg-muted hover:text-accent"
+          >
+            <MarkGithubIcon size={14} />
+            GitHub
+            <span className="sr-only">: {repo.nameWithOwner}</span>
+          </a>
+        )}
+      </div>
     </li>
   );
 }

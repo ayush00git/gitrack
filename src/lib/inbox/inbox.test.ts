@@ -219,6 +219,18 @@ describe("unanswered activity", () => {
 });
 
 describe("groupInbox", () => {
+  it("puts pull requests where only a bot spoke last after the rest of Needs you", () => {
+    const bot = { otherActivity: activity({ by: "ci", isBot: true }) };
+    const inbox = groupInbox([
+      pull({ id: "bot-new", updatedAt: T3, ...bot }),
+      pull({ id: "bot-and-conflict", updatedAt: T2, ...bot, ...conflicts }),
+      pull({ id: "person", updatedAt: T1, ...comment }),
+    ]);
+    expect(inbox.needs_you.map(({ pullRequest }) => pullRequest.id)).toEqual(["bot-and-conflict", "person", "bot-new"]);
+    expect(inbox.needs_you[2]?.reason.code).toBe("bot_activity");
+  });
+
+
   it("returns empty groups for no pull requests", () => {
     expect(groupInbox([])).toEqual({ needs_you: [], waiting: [], draft: [] });
   });

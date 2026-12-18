@@ -1,0 +1,149 @@
+"use client";
+
+import { MarkGithubIcon, RepoIcon } from "@primer/octicons-react";
+import { LinkButton } from "@primer/react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { GroupSection } from "@/components/inbox/inbox-section";
+import { AvailabilityNote } from "@/components/lists/item-meta";
+import { IssueRow, PullRequestRow } from "@/components/lists/item-rows";
+import { ItemList } from "@/components/ui/item-row";
+import { EmptyState, ErrorState } from "@/components/ui/page-states";
+import { PageTitle } from "@/components/ui/page-title";
+import { Section } from "@/components/ui/section";
+import { apiFetch } from "@/lib/api/client";
+import { repoPath } from "@/lib/filters/repo-path";
+import { pluralize } from "@/lib/format";
+import { groupInbox } from "@/lib/inbox/group";
+import { queryKeys } from "@/lib/query/keys";
+import { useSyncStatus } from "@/lib/sync/use-sync-status";
+import type { RepositoryOverview } from "@/types/domain";
+import { RepositoryBreadcrumb } from "./repository-breadcrumb";
+import { RepositorySkeleton } from "./repository-skeleton";
+
+export function RepositoryView({ name }: { name: string }) {
+  const sync = useSyncStatus();
+  const result = useQuery({
+    queryKey: queryKeys.repository(name),
+    // A repo without anything in it is an answer, not an error.
+    queryFn: ({ signal }) => apiFetch<RepositoryOverview | null>(`/api${repoPath(name)}`, { signal }),
+  });
+
+  if (result.data) return <Overview overview={result.data} />;
+
+  let content: React.ReactNode;
+  const isImporting = sync.data?.isFirstImport && sync.data.status !== "error";
+  if (result.isError) content = <ErrorState error={result.error} onRetry={() => void result.refetch()} />;
+  else if (result.isPending || isImporting) return <RepositorySkeleton name={name} />;
+  else {
+    content = (
+      <EmptyState
+        icon={RepoIcon}
+        title="Nothing of yours in this repository"
+        action={<Link href="/repositories">See all your repositories</Link>}
+      >
+        gitrack shows repositories where you&apos;ve opened a pull request or an issue.
+      </EmptyState>
+    );
+  }
+  return (
+    <>
+      <RepositoryBreadcrumb />
+      <PageTitle>{name}</PageTitle>
+      {content}
+    </>
+  );
+}
+
+function Overview({ overview }: { overview: RepositoryOverview }) {
+  const { repo, pullRequests, issues } = overview.summary;
+  const groups = groupInbox(overview.openPullRequests);
+  const finishedCount = pullRequests.merged + pullRequests.closed;
+  const list = (page: "pulls" | "issues", state?: string) =>
+    `/${page}?${state ? `state=${state}&` : ""}repo=${repo.nameWithOwner}`;
+
+  return (
+    <>
+      <RepositoryBreadcrumb />
+      <PageTitle
+        actions={
+          !repo.isUnavailable && (
+            <LinkButton href={repo.url} leadingVisual={MarkGithubIcon}>
+              Open on GitHub
+            </LinkButton>
+          )
+        }
+      >
+        {repo.nameWithOwner}
+      </PageTitle>
+      <div className="-mt-3 mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-muted">
+        <span>
+          {pluralize(pullRequests.open + finishedCount, "pull request")}, {pullRequests.merged.toLocaleString("en")} merged
+        </span>
+        <span>{pluralize(issues.open + issues.closed, "issue")}</span>
+        <AvailabilityNote isUnavailable={repo.isUnavailable} isArchived={repo.isArchived} />
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="flex min-w-0 flex-col gap-8">
+          {overview.openPullRequests.length === 0 && (
+            <Section title="Open pull requests" count={0}>
+              <p className="text-sm text-fg-muted">You have no open pull requests here.</p>
+            </Section>
+          )}
+          {(["needs_you", "waiting", "draft"] as const).map(
+            (group) =>
+              groups[group].length > 0 && <GroupSection key={group} group={group} items={groups[group]} showRepo={false} />,
+          )}
+          {finishedCount > 0 && (
+            <Section
+              title="Merged and closed"
+              count={finishedCount}
+              more={{
+                href: list("pulls", pullRequests.merged > 0 ? "merged" : "closed"),
+                label: pullRequests.merged > 0 ? "View merged" : "View closed",
+              }}
+            >
+              <ItemList label="Merged and closed pull requests">
+                {overview.finishedPullRequests.map((item) => (
+                  <PullRequestRow key={item.id} item={item} isCompact />
+                ))}
+              </ItemList>
+            </Section>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-8">
+          <Section
+            title="Open issues"
+            count={issues.open}
+            more={issues.open > 0 ? { href: list("issues"), label: "View all" } : undefined}
+          >
+            {issues.open > 0 ? (
+              <ItemList label="Open issues">
+                {overview.openIssues.map((item) => (
+                  <IssueRow key={item.id} item={item} isCompact />
+                ))}
+              </ItemList>
+            ) : (
+              <p className="text-sm text-fg-muted">You have no open issues here.</p>
+            )}
+          </Section>
+          {issues.closed > 0 && (
+            <Section
+              title="Closed issues"
+              count={issues.closed}
+              more={{ href: list("issues", "closed"), label: "View all" }}
+            >
+              <ItemList label="Closed issues">
+                {overview.closedIssues.map((item) => (
+                  <IssueRow key={item.id} item={item} isCompact />
+                ))}
+              </ItemList>
+            </Section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

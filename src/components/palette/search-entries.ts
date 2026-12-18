@@ -21,20 +21,12 @@ export interface PaletteResults {
 }
 
 export function indexEntries(entries: PaletteEntry[]): IndexedEntry[] {
-  const withPulls = new Set<string>();
-  const withIssues = new Set<string>();
-  for (const { type, repo } of entries) {
-    if (type === "pull") withPulls.add(repo);
-    if (type === "issue") withIssues.add(repo);
-  }
   return entries.map((entry) => {
     const repo = entry.repo.toLowerCase();
     const isRepo = entry.type === "repo";
     return {
       entry,
-      href: isRepo
-        ? repoPath(entry.repo, { hasPullRequests: withPulls.has(entry.repo), hasIssues: withIssues.has(entry.repo) })
-        : entry.url,
+      href: isRepo ? repoPath(entry.repo) : entry.url,
       title: isRepo ? "" : entry.title.toLowerCase(),
       reference: isRepo ? repo : `${repo}#${entry.number}`,
       repoName: repo.slice(repo.indexOf("/") + 1),

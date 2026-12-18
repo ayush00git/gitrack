@@ -4,6 +4,7 @@ import {
   ClockIcon,
   CodeReviewIcon,
   CommentIcon,
+  DependabotIcon,
   DotFillIcon,
   FileDiffIcon,
   GitPullRequestDraftIcon,
@@ -22,6 +23,7 @@ const REASON_ICONS: Record<ReasonCode, { icon: Icon; className: string }> = {
   checks_failing: { icon: XCircleIcon, className: "text-danger" },
   rereview_needed: { icon: CodeReviewIcon, className: "text-attention" },
   unanswered_activity: { icon: CommentIcon, className: "text-attention" },
+  bot_activity: { icon: DependabotIcon, className: "text-fg-muted" },
   approved: { icon: CheckCircleIcon, className: "text-success" },
   awaiting_review: { icon: ClockIcon, className: "text-fg-muted" },
   checks_pending: { icon: DotFillIcon, className: "text-attention" },
@@ -33,12 +35,12 @@ function ReasonIcon({ code, size }: { code: ReasonCode; size: number }) {
   return <CodeIcon size={size} className={`shrink-0 ${className}`} />;
 }
 
-export function InboxRow({ item }: { item: InboxItem }) {
+export function InboxRow({ item, showRepo = true }: { item: InboxItem; showRepo?: boolean }) {
   const { pullRequest, group, reason, otherReasons } = item;
   return (
     <ItemRow
       icon={<ReasonIcon code={reason.code} size={16} />}
-      repo={pullRequest.repo.nameWithOwner}
+      repo={showRepo ? pullRequest.repo.nameWithOwner : undefined}
       number={pullRequest.number}
       title={pullRequest.title}
       href={pullRequest.url}
@@ -53,10 +55,16 @@ export function InboxRow({ item }: { item: InboxItem }) {
               {other.text}
             </span>
           ))}
-          <span>
+          <span className="lg:hidden">
             Updated <TimeAgo date={pullRequest.updatedAt} />
           </span>
         </>
+      }
+      trailing={
+        <span className="w-24 text-right">
+          <span className="sr-only">Updated </span>
+          <TimeAgo date={pullRequest.updatedAt} />
+        </span>
       }
     />
   );

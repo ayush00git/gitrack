@@ -2,20 +2,21 @@
 
 import { GitMergeIcon, GitPullRequestClosedIcon, GitPullRequestIcon } from "@primer/octicons-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ItemList, ItemRow } from "@/components/ui/item-row";
+import Link from "next/link";
+import { ItemList } from "@/components/ui/item-row";
 import { PageTitle } from "@/components/ui/page-title";
-import { PullRequestStateIcon } from "@/components/ui/state-icon";
 import { apiFetch } from "@/lib/api/client";
+import { repoPath } from "@/lib/filters/repo-path";
 import { toQueryString } from "@/lib/filters/url-state";
 import { queryKeys } from "@/lib/query/keys";
-import type { PullRequest, PullRequestList as PullRequestListData, PullRequestQuery } from "@/types/domain";
+import type { PullRequestList as PullRequestListData, PullRequestQuery } from "@/types/domain";
 import { describeNoMatches } from "./describe-no-matches";
-import { AvailabilityNote, LinkedRefs, StatusText, UpdatedAt } from "./item-meta";
+import { PullRequestRow } from "./item-rows";
 import { ITEM_SORT_OPTIONS } from "./item-sort-options";
 import { ListResults } from "./list-results";
 import { ListToolbar } from "./list-toolbar";
-import { checksVisual, reviewVisual } from "./pull-request-status";
 import { RepoFilter } from "./repo-filter";
+import { WithRepoSidebar } from "./repo-sidebar";
 import { type StateTab, StateTabs } from "./state-tabs";
 import { useListNavigation } from "./use-list-navigation";
 
@@ -37,7 +38,11 @@ export function PullRequestList({ query }: { query: PullRequestQuery }) {
 
   return (
     <>
-      <PageTitle>Pull requests</PageTitle>
+      <PageTitle
+        actions={query.repo && <Link href={repoPath(query.repo)}>Everything in {query.repo}</Link>}
+      >
+        Pull requests
+      </PageTitle>
       <ListToolbar
         navigation={navigation}
         searchLabel="Search pull requests"
@@ -46,60 +51,33 @@ export function PullRequestList({ query }: { query: PullRequestQuery }) {
       >
         <RepoFilter repo={query.repo} onChange={(repo) => navigation.navigate({ repo })} />
       </ListToolbar>
-      <StateTabs tabs={TABS} current={query.state} counts={counts} navigation={navigation} />
-      <ListResults
-        result={result}
-        navigation={navigation}
-        noun="pull request"
-        icon={GitPullRequestIcon}
-        empty={
-          hasAny
-            ? { title: `No ${query.state.toLowerCase()} pull requests` }
-            : {
-                title: "No pull requests yet",
-                description: "Pull requests you open in public GitHub repositories show up here.",
-              }
-        }
-        noMatches={describeNoMatches(query, "pull requests", TABS, counts)}
-        clearFilters={{ search: undefined, repo: undefined }}
-      >
-        {(items) => (
-          <ItemList label="Pull requests">
-            {items.map((item) => (
-              <PullRequestRow key={item.id} item={item} />
-            ))}
-          </ItemList>
-        )}
-      </ListResults>
+      <WithRepoSidebar navigation={navigation} repos={result.data?.topRepos} current={query.repo}>
+        <StateTabs tabs={TABS} current={query.state} counts={counts} navigation={navigation} />
+        <ListResults
+          result={result}
+          navigation={navigation}
+          noun="pull request"
+          icon={GitPullRequestIcon}
+          empty={
+            hasAny
+              ? { title: `No ${query.state.toLowerCase()} pull requests` }
+              : {
+                  title: "No pull requests yet",
+                  description: "Pull requests you open in public GitHub repositories show up here.",
+                }
+          }
+          noMatches={describeNoMatches(query, "pull requests", TABS, counts)}
+          clearFilters={{ search: undefined, repo: undefined }}
+        >
+          {(items) => (
+            <ItemList label="Pull requests">
+              {items.map((item) => (
+                <PullRequestRow key={item.id} item={item} />
+              ))}
+            </ItemList>
+          )}
+        </ListResults>
+      </WithRepoSidebar>
     </>
-  );
-}
-
-function PullRequestRow({ item }: { item: PullRequest }) {
-  const review = reviewVisual(item);
-  const checks = checksVisual(item);
-  return (
-    <ItemRow
-      icon={<PullRequestStateIcon state={item.state} isDraft={item.isDraft} />}
-      repo={item.repo.nameWithOwner}
-      number={item.number}
-      title={item.title}
-      href={item.url}
-      meta={
-        <>
-          {item.state === "OPEN" && item.isDraft && <span>Draft</span>}
-          {review && <StatusText {...review} />}
-          {checks && <StatusText {...checks} />}
-          <LinkedRefs
-            kind="issue"
-            refs={item.linkedIssues}
-            count={item.linkedIssuesCount}
-            repo={item.repo.nameWithOwner}
-          />
-          <UpdatedAt date={item.updatedAt} />
-          <AvailabilityNote isUnavailable={item.isUnavailable} isArchived={item.repo.isArchived} />
-        </>
-      }
-    />
   );
 }

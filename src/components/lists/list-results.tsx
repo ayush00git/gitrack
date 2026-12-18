@@ -93,13 +93,11 @@ export function ListResults<T, Query extends ListQuery>({
     }
 
     if (sync.data?.isFirstImport) {
-      return sync.data.status === "error" ? (
+      // The notice above says an import is running, and the newest items arrive within seconds.
+      if (sync.data.status !== "error") return <ItemListSkeleton />;
+      return (
         <EmptyState icon={DownloadIcon} title="The first import didn't finish">
           Your {nounPlural} show up here once an import succeeds.
-        </EmptyState>
-      ) : (
-        <EmptyState icon={DownloadIcon} title={`Still importing your ${nounPlural}`}>
-          They show up here when the import finishes. You can leave this page open.
         </EmptyState>
       );
     }

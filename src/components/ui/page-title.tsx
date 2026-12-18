@@ -1,9 +1,9 @@
-/** The single h1 of a page. */
-export function PageTitle({ children, description }: { children: React.ReactNode; description?: React.ReactNode }) {
+/** The single h1 of a page, with actions on the same line. */
+export function PageTitle({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-4">
-      <h1 className="text-lg font-semibold">{children}</h1>
-      {description && <p className="text-sm text-fg-muted">{description}</p>}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h1 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{children}</h1>
+      {actions}
     </div>
   );
 }
