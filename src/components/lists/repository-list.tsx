@@ -79,11 +79,11 @@ export function RepositoryList({ query }: { query: RepoQuery }) {
 function RepositoryRow({ item }: { item: RepositorySummary }) {
   const { repo, pullRequests, issues } = item;
   const counts = [
-    { icon: GitPullRequestIcon, className: "text-open", label: `${count(pullRequests.open)} open` },
-    { icon: GitMergeIcon, className: "text-done", label: `${count(pullRequests.merged)} merged` },
-    { icon: GitPullRequestClosedIcon, className: "text-closed", label: `${count(pullRequests.closed)} closed` },
-    { icon: IssueOpenedIcon, className: "text-open", label: pluralize(issues.open, "open issue") },
-    { icon: IssueClosedIcon, className: "text-done", label: pluralize(issues.closed, "closed issue") },
+    { total: pullRequests.open, name: "open", icon: GitPullRequestIcon, className: "text-open" },
+    { total: pullRequests.merged, name: "merged", icon: GitMergeIcon, className: "text-done" },
+    { total: pullRequests.closed, name: "closed", icon: GitPullRequestClosedIcon, className: "text-closed" },
+    { total: issues.open, name: "open issue", icon: IssueOpenedIcon, className: "text-open" },
+    { total: issues.closed, name: "closed issue", icon: IssueClosedIcon, className: "text-done" },
   ];
   return (
     <li className="relative flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2.5 hover:bg-hover">
@@ -104,12 +104,20 @@ function RepositoryRow({ item }: { item: RepositorySummary }) {
       </div>
       {/* Columns on wide screens, a second line on narrow ones. */}
       <div className="order-last flex basis-full flex-wrap gap-x-3 gap-y-1 pl-7 text-xs text-fg-muted lg:order-none lg:basis-auto lg:flex-nowrap lg:gap-x-4 lg:pl-0">
-        <span className="sr-only">Pull requests:</span>
-        {counts.map(({ label, ...visual }, index) => (
-          <span key={index} className={index < 3 ? "lg:w-20" : "lg:w-28"}>
-            <StatusText {...visual} label={label} />
-          </span>
-        ))}
+        {/* Zeros would drown the numbers that matter, so their columns stay empty. */}
+        {counts.map(({ total, name, ...visual }) => {
+          const isIssue = name.endsWith("issue");
+          return (
+            <span key={name} className={`${isIssue ? "lg:w-28" : "lg:w-20"} ${total === 0 ? "hidden lg:inline" : ""}`}>
+              {total > 0 && (
+                <>
+                  <StatusText {...visual} label={isIssue ? pluralize(total, name) : `${total.toLocaleString("en")} ${name}`} />
+                  {!isIssue && <span className="sr-only"> pull requests</span>}
+                </>
+              )}
+            </span>
+          );
+        })}
         <span className="lg:w-28 lg:text-right">
           Active <TimeAgo date={item.lastActivityAt} />
         </span>
@@ -129,5 +137,3 @@ function RepositoryRow({ item }: { item: RepositorySummary }) {
     </li>
   );
 }
-
-const count = (value: number) => value.toLocaleString("en");
