@@ -6,23 +6,27 @@ import type { InboxItem } from "@/lib/inbox/group";
 import type { WallCard } from "@/lib/inbox/repo-wall";
 import type { RepositorySummary } from "@/types/domain";
 import { ReasonIcon } from "./inbox-row";
+import { MergedPeek } from "./merged-peek";
 
 const ITEMS_PER_TILE = 3;
 
 interface TileLinkProps {
   name: string;
   onOpen: (name: string) => void;
+  /** Off where pointing at the card shows something better. */
+  hasTooltip?: boolean;
   className: string;
   children: React.ReactNode;
 }
 
 /** Covers its whole card. A plain click opens the window; a new tab gets the repo's own page. */
-function TileLink({ name, onOpen, className, children }: TileLinkProps) {
+function TileLink({ name, onOpen, hasTooltip = true, className, children }: TileLinkProps) {
   return (
     <Link
       href={repoPath(name)}
       prefetch={false}
-      title={name}
+      aria-label={name}
+      title={hasTooltip ? name : undefined}
       onNavigate={(event) => {
         event.preventDefault();
         onOpen(name);
@@ -105,11 +109,13 @@ function TileItem({ item: { pullRequest, reason } }: { item: InboxItem }) {
 export function QuietTile({ summary, index, onOpen }: { summary: RepositorySummary; index: number; onOpen: (name: string) => void }) {
   const { repo } = summary;
   return (
-    <div style={stagger(index)} className="fade relative flex items-center gap-2.5 rounded-full bg-block py-2 pr-4 pl-2 hover:bg-hover">
-      <Avatar src={summary.ownerAvatarUrl} size={24} alt="" />
-      <TileLink name={repo.nameWithOwner} onOpen={onOpen} className="max-w-64 truncate text-base">
-        {repo.nameWithOwner.split("/")[1]}
-      </TileLink>
-    </div>
+    <MergedPeek repo={repo.nameWithOwner} total={summary.pullRequests.merged}>
+      <div style={stagger(index)} className="fade relative flex items-center gap-2.5 rounded-full bg-block py-2 pr-4 pl-2 hover:bg-hover">
+        <Avatar src={summary.ownerAvatarUrl} size={24} alt="" />
+        <TileLink name={repo.nameWithOwner} onOpen={onOpen} hasTooltip={false} className="max-w-64 truncate text-base">
+          {repo.nameWithOwner.split("/")[1]}
+        </TileLink>
+      </div>
+    </MergedPeek>
   );
 }

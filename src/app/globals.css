@@ -260,6 +260,9 @@ html[data-color-mode][data-light-theme][data-dark-theme] {
 .pop {
   animation: pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
+.peek {
+  animation: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
 /* The colour is drawn behind the words like a highlighter. */
 .mark.swipe {
   background: linear-gradient(var(--block-fill), var(--block-fill)) no-repeat left / 100% 100%;

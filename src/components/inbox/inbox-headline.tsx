@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { InboxGroup } from "@/lib/inbox/classify";
 import { stagger } from "@/lib/stagger";
 import type { RepoWall } from "@/lib/inbox/repo-wall";
+import { MergedPeek } from "./merged-peek";
 
 interface InboxHeadlineProps {
   totals: RepoWall["totals"];
@@ -28,7 +29,7 @@ export function InboxHeadline({ totals, chosen, onChoose }: InboxHeadlineProps) 
     </button>
   );
   return (
-    <p className="fade mb-10 text-hero font-semibold tracking-tight md:mb-14">
+    <div className="fade mb-10 text-hero font-semibold tracking-tight md:mb-14">
       {phrase("needs_you", "block-needs swipe", totals.needs_you === 1 ? "1 needs you" : `${totals.needs_you || "Nothing"} ${totals.needs_you ? "need" : "needs"} you`, 0)},{" "}
       {phrase("waiting", "block-waiting swipe", `${totals.waiting} waiting`, 1)}
       {totals.draft > 0 && (
@@ -37,10 +38,12 @@ export function InboxHeadline({ totals, chosen, onChoose }: InboxHeadlineProps) 
         </>
       )}
       , and{" "}
-      <Link href="/pulls?state=merged" style={stagger(2)} className={`${PHRASE} block-merged swipe`}>
-        {totals.merged} merged
-      </Link>
+      <MergedPeek total={totals.merged}>
+        <Link href="/pulls?state=merged" style={stagger(2)} className={`${PHRASE} block-merged swipe`}>
+          {totals.merged} merged
+        </Link>
+      </MergedPeek>
       .
-    </p>
+    </div>
   );
 }
