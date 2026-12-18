@@ -1,9 +1,11 @@
 "use server";
 
+import { signIn, signOut } from "./config";
+
 export async function signInWithGitHub(): Promise<void> {
-  throw new Error("Sign-in is not implemented yet.");
+  await signIn("github", { redirectTo: "/" });
 }
 
 export async function signOutOfGitrack(): Promise<void> {
-  throw new Error("Sign-out is not implemented yet.");
+  await signOut({ redirectTo: "/" });
 }
