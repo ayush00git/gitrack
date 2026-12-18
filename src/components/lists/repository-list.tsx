@@ -104,17 +104,12 @@ function RepositoryRow({ item }: { item: RepositorySummary }) {
       </div>
       {/* Columns on wide screens, a second line on narrow ones. */}
       <div className="order-last flex basis-full flex-wrap gap-x-3 gap-y-1 pl-7 text-xs text-fg-muted lg:order-none lg:basis-auto lg:flex-nowrap lg:gap-x-4 lg:pl-0">
-        {/* Zeros would drown the numbers that matter, so their columns stay empty. */}
         {counts.map(({ total, name, ...visual }) => {
           const isIssue = name.endsWith("issue");
           return (
-            <span key={name} className={`${isIssue ? "lg:w-28" : "lg:w-20"} ${total === 0 ? "hidden lg:inline" : ""}`}>
-              {total > 0 && (
-                <>
-                  <StatusText {...visual} label={isIssue ? pluralize(total, name) : `${total.toLocaleString("en")} ${name}`} />
-                  {!isIssue && <span className="sr-only"> pull requests</span>}
-                </>
-              )}
+            <span key={name} className={isIssue ? "lg:w-28" : "lg:w-20"}>
+              <StatusText {...visual} label={isIssue ? pluralize(total, name) : `${total.toLocaleString("en")} ${name}`} />
+              {!isIssue && <span className="sr-only"> pull requests</span>}
             </span>
           );
         })}

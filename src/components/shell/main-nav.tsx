@@ -22,7 +22,7 @@ export function MainNav() {
   const pathname = usePathname();
   // The header draws the line below, so the shadow would double it.
   return (
-    <UnderlineNav aria-label="Main" variant="flush" className="[box-shadow:none]!">
+    <UnderlineNav aria-label="Main" variant="flush" hideIconsBreakpoint={null} className="[box-shadow:none]!">
       {ITEMS.map(({ href, label, icon }) => (
         <UnderlineNav.Item
           key={href}
