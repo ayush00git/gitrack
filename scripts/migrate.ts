@@ -3,7 +3,8 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
+  // Hosts with a connection pooler, such as Neon, offer a direct address for migrations.
+  const connectionString = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set. See .env.example.");
   const pool = new Pool({ connectionString });
   try {
