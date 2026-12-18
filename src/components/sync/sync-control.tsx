@@ -37,9 +37,9 @@ export function SyncControl() {
   else if (wasPressed && status?.status === "idle") announcement = "Sync finished";
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2">
       {/* Narrow screens and screen readers get this from the button's description. */}
-      <span aria-hidden className="hidden text-xs whitespace-nowrap text-fg-muted sm:inline">
+      <span aria-hidden className="hidden text-sm whitespace-nowrap text-fg-muted sm:inline">
         {text}
       </span>
       <IconButton

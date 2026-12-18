@@ -28,22 +28,19 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
           Skip to content
         </a>
         <header className="border-b border-line-muted bg-inset">
-          {/* One row on wide screens. Below that, the navigation takes a second row. */}
-          <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-6 px-4 md:px-6">
-            <div className="flex h-12 items-center">
+          <div className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
+            <div className="flex h-16 items-center justify-between gap-4">
               <Wordmark />
+              <div className="flex items-center gap-2 sm:gap-4">
+                <SyncControl />
+                <CommandPalette />
+                <UserMenu user={user} />
+              </div>
             </div>
-            <div className="order-last min-w-0 basis-full lg:order-none lg:flex-1 lg:basis-0">
-              <MainNav />
-            </div>
-            <div className="ml-auto flex h-12 items-center gap-2">
-              <SyncControl />
-              <CommandPalette />
-              <UserMenu user={user} />
-            </div>
+            <MainNav />
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-5 outline-none md:px-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 outline-none md:px-6">
           <SyncNotice />
           {children}
         </main>

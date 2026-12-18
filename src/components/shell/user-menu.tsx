@@ -24,7 +24,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
         <IconButton
           variant="invisible"
           aria-label={`Account menu for ${user.login}`}
-          icon={() => <Avatar src={user.avatarUrl} size={20} alt="" />}
+          icon={() => <Avatar src={user.avatarUrl} size={28} alt="" />}
         />
       </ActionMenu.Anchor>
       <ActionMenu.Overlay width="small" align="end">
