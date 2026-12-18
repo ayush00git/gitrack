@@ -73,6 +73,8 @@ export class FakeGitHub {
   pulls: OpenPullRequestNode[] = [];
   issues: IssueNode[] = [];
   calls: FakeCall[] = [];
+  /** Items the search returns although someone else opened them. */
+  foreignIds = new Set<string>();
   /** Can replace any answer. */
   intercept: Intercept = () => undefined;
 
@@ -106,6 +108,12 @@ export class FakeGitHub {
         return { nodes: this.byId(this.issues, variables.ids) };
       case "ReposById":
         return { nodes: this.byId(this.repos, variables.ids) };
+      case "DiscoverPulls":
+      case "DiscoverIssues": {
+        const search = this.page(variables);
+        const author = (id: string) => ({ databaseId: this.foreignIds.has(id) ? -1 : this.user.githubId });
+        return { search: { ...search, nodes: search.nodes.map((node) => ({ ...node, author: author(node.id) })) } };
+      }
       default:
         return { search: this.page(variables) };
     }

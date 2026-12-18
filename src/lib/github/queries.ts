@@ -127,6 +127,7 @@ fragment DiscoveredFields on ${type} {
   id
   state
   updatedAt
+  author { ... on User { databaseId } }
   repository { ...RepoFields }
 }
 ${REPO_FIELDS}`;

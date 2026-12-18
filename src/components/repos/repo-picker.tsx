@@ -20,7 +20,7 @@ import { RepoGrid, RepoGridSkeleton } from "./repo-grid";
 const REFRESH_AFTER_MS = 10 * 60_000;
 
 /** Every repo the user contributed to. Only the ticked ones are loaded and shown elsewhere. */
-export function RepoPicker() {
+export function RepoPicker({ login }: { login: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const sync = useSyncStatus();
@@ -85,8 +85,8 @@ export function RepoPicker() {
       <RepoGrid>
         {shown.map((item) => (
           // Cards outside the screen aren't laid out until they get close.
-          <li key={item.id} className="[contain-intrinsic-size:auto_136px] [content-visibility:auto]">
-            <RepoCard item={item} isChecked={isChosen(item)} onToggle={toggle} />
+          <li key={item.id} className="[contain-intrinsic-size:auto_154px] [content-visibility:auto]">
+            <RepoCard item={item} login={login} isChecked={isChosen(item)} onToggle={toggle} />
           </li>
         ))}
       </RepoGrid>
@@ -111,7 +111,7 @@ export function RepoPicker() {
     <>
       <PageTitle>Which repositories do you want to see?</PageTitle>
       <p className="-mt-3 mb-5 text-sm text-fg-muted">
-        These are all the public repositories where you&apos;ve opened a pull request or an issue. gitrack loads only
+        These are all the public repositories where you&apos;ve opened a pull request or an issue yourself, open or closed. gitrack loads only
         the ones you pick, and you can change them any time.
       </p>
 

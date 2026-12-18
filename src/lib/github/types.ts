@@ -20,6 +20,7 @@ export interface DiscoveredNode {
   id: string;
   state: PullRequestState | IssueState;
   updatedAt: string;
+  author: { databaseId?: number | null } | null;
   repository: RepoNode;
 }
 

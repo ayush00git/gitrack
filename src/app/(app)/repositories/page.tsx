@@ -20,7 +20,7 @@ export default async function Page() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <RepoPicker />
+      <RepoPicker login={user.login} />
     </HydrationBoundary>
   );
 }

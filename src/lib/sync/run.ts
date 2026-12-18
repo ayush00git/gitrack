@@ -377,7 +377,8 @@ async function discoverRepos(context: SyncContext, login: string) {
   const scan = (query: string, search: string, kind: "pull" | "issue") => {
     const counted = new Set<string>();
     return fetchPages<DiscoveredNode>(context, { query, search, pageSize: DISCOVERY_PAGE_SIZE }, async (nodes) => {
-      const fresh = nodes.filter(({ id }) => !counted.has(id));
+      // The search matches by login. Only the account id proves that the user opened it.
+      const fresh = nodes.filter(({ id, author }) => author?.databaseId === context.viewerId && !counted.has(id));
       for (const node of fresh) {
         counted.add(node.id);
         add(node, kind);

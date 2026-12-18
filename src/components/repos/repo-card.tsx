@@ -8,17 +8,20 @@ import {
 import { Avatar, Checkbox } from "@primer/react";
 import { memo } from "react";
 import { AvailabilityNote } from "@/components/lists/item-meta";
+import { pluralize } from "@/lib/format";
 import { TimeAgo } from "@/components/ui/time-ago";
 import type { ContributedRepo } from "@/types/domain";
 
 interface RepoCardProps {
   item: ContributedRepo;
+  /** The user's GitHub login, for links to what they opened. */
+  login: string;
   isChecked: boolean;
   onToggle: (id: string, isChecked: boolean) => void;
 }
 
 /** One repo to tick. The whole card is the checkbox's label. */
-export const RepoCard = memo(function RepoCard({ item, isChecked, onToggle }: RepoCardProps) {
+export const RepoCard = memo(function RepoCard({ item, login, isChecked, onToggle }: RepoCardProps) {
   const { repo, pullRequests, issues } = item;
   const [owner, name] = repo.nameWithOwner.split("/");
   const counts = [
@@ -50,6 +53,7 @@ export const RepoCard = memo(function RepoCard({ item, isChecked, onToggle }: Re
         ))}
       </span>
       <span className="mt-auto flex flex-wrap gap-x-3 text-xs text-fg-muted">
+        <Contributions item={item} login={login} />
         {item.lastContributionAt && (
           <span>
             Active <TimeAgo date={item.lastContributionAt} />
@@ -60,3 +64,31 @@ export const RepoCard = memo(function RepoCard({ item, isChecked, onToggle }: Re
     </label>
   );
 });
+
+/** Why the repo is listed, with links to the proof on GitHub. */
+function Contributions({ item, login }: Pick<RepoCardProps, "item" | "login">) {
+  const { repo, pullRequests, issues } = item;
+  const kinds = [
+    { path: "pulls", type: "pr", noun: "pull request", total: pullRequests.open + pullRequests.merged + pullRequests.closed },
+    { path: "issues", type: "issue", noun: "issue", total: issues.open + issues.closed },
+  ].filter(({ total }) => total > 0);
+  if (kinds.length === 0) return null;
+  return (
+    <span className="basis-full">
+      You opened{" "}
+      {kinds.map(({ path, type, noun, total }, index) => (
+        <span key={path}>
+          {index > 0 && " and "}
+          {repo.isUnavailable ? (
+            pluralize(total, noun)
+          ) : (
+            <a href={`${repo.url}/${path}?q=${encodeURIComponent(`is:${type} author:${login}`)}`} target="_blank" rel="noreferrer">
+              {pluralize(total, noun)}
+              <span className="sr-only"> in {repo.nameWithOwner} (opens GitHub in a new tab)</span>
+            </a>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}

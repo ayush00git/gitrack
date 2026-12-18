@@ -160,6 +160,12 @@ describe("choosing repos", () => {
     expect(await numbers()).toEqual([]);
   });
 
+  it("doesn't list a repo for items that someone else opened", async () => {
+    github.foreignIds = new Set([...github.pulls, ...github.issues].filter(({ repository }) => repository.id === lib.id).map(({ id }) => id));
+    await run("stale");
+    expect((await data().listContributedRepos()).map(({ id }) => id)).toEqual([app.id]);
+  });
+
   it("fetches and shows only the chosen repos", async () => {
     await run("stale");
     await saveRepoSelection(db, user.id, [app.id]);
