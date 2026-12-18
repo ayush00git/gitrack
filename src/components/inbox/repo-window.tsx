@@ -36,6 +36,8 @@ export function RepoWindow({ name, onClose }: { name: string; onClose: () => voi
     const dialog = ref.current;
     const root = document.documentElement;
     dialog?.showModal();
+    // Otherwise the close button gets the focus, and shows its tooltip right away.
+    dialog?.focus();
     root.style.overflow = "hidden";
     return () => {
       root.style.overflow = "";
@@ -47,6 +49,7 @@ export function RepoWindow({ name, onClose }: { name: string; onClose: () => voi
     <dialog
       ref={ref}
       aria-label={name}
+      tabIndex={-1}
       // Esc. The URL decides whether the window is open, so don't let the browser close it.
       onCancel={(event) => {
         event.preventDefault();
@@ -56,15 +59,17 @@ export function RepoWindow({ name, onClose }: { name: string; onClose: () => voi
       onClose={() => {
         if (ref.current && !ref.current.open) onClose();
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none scale-100 overflow-y-auto bg-canvas p-0 text-fg opacity-100 transition-[opacity,scale] duration-150 starting:scale-[0.98] starting:opacity-0"
+      className="m-0 h-dvh max-h-none w-screen max-w-none scale-100 outline-none overflow-y-auto bg-canvas p-0 text-fg opacity-100 transition-[opacity,scale] duration-150 starting:scale-[0.98] starting:opacity-0"
     >
-      <div className="sticky top-0 z-10 border-b border-line-muted bg-canvas">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 md:px-6">
-          <span className="text-sm text-fg-muted">Esc to close</span>
+      <div className="sticky top-0 z-10 bg-canvas">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 md:px-8">
+          <span className="text-sm text-fg-muted">
+            <span className="hidden md:inline">Esc to close</span>
+          </span>
           <IconButton icon={XIcon} aria-label="Close" variant="invisible" onClick={onClose} />
         </div>
       </div>
-      <div className="mx-auto max-w-[1280px] px-4 py-6 md:px-6">
+      <div className="mx-auto max-w-[1280px] px-4 pt-2 pb-12 md:px-8">
         <RepositoryView name={name} isWindow />
       </div>
     </dialog>

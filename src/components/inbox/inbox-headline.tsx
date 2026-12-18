@@ -2,40 +2,43 @@ import Link from "next/link";
 import type { InboxGroup } from "@/lib/inbox/classify";
 import type { RepoWall } from "@/lib/inbox/repo-wall";
 
-const BOX = "flex flex-col items-start rounded-lg px-4 py-3 text-left";
-const NUMBER = "text-xl font-semibold tabular-nums";
-
 interface InboxHeadlineProps {
   totals: RepoWall["totals"];
   chosen: InboxGroup | null;
   onChoose: (group: InboxGroup | null) => void;
 }
 
-/** The answer to "what needs me, what am I waiting on, what got merged?" Each number filters the repos below. */
+const PHRASE = "mark cursor-pointer text-fg hover:no-underline hover:opacity-85";
+
+/**
+ * The whole inbox in one sentence. Each phrase wears the colour its repos have below,
+ * so the sentence is the legend, and pressing one shows only those repos.
+ */
 export function InboxHeadline({ totals, chosen, onChoose }: InboxHeadlineProps) {
-  const groups: { group: InboxGroup; label: string }[] = [
-    { group: "needs_you", label: totals.needs_you === 1 ? "needs you" : "need you" },
-    { group: "waiting", label: "waiting on others" },
-    { group: "draft", label: totals.draft === 1 ? "draft" : "drafts" },
-  ];
+  const phrase = (group: InboxGroup, className: string, text: string) => (
+    <button
+      type="button"
+      aria-pressed={chosen === group}
+      onClick={() => onChoose(chosen === group ? null : group)}
+      className={`${PHRASE} ${className} font-semibold ${chosen && chosen !== group ? "opacity-60" : ""}`}
+    >
+      {text}
+    </button>
+  );
   return (
-    <div className="-mx-4 mb-6 grid grid-cols-2 gap-y-1 md:flex md:gap-4">
-      {groups.map(({ group, label }) => (
-        <button
-          key={group}
-          type="button"
-          aria-pressed={chosen === group}
-          onClick={() => onChoose(chosen === group ? null : group)}
-          className={`${BOX} cursor-pointer bg-transparent hover:bg-hover aria-pressed:bg-accent-muted`}
-        >
-          <span className={NUMBER}>{totals[group]}</span>
-          <span className="text-sm text-fg-muted">{label}</span>
-        </button>
-      ))}
-      <Link href="/pulls?state=merged" className={`${BOX} text-fg hover:bg-hover hover:no-underline`}>
-        <span className={NUMBER}>{totals.merged}</span>
-        <span className="text-sm text-fg-muted">merged</span>
+    <p className="mb-10 text-hero font-semibold tracking-tight md:mb-14">
+      {phrase("needs_you", "block-needs", totals.needs_you === 1 ? "1 needs you" : `${totals.needs_you || "Nothing"} ${totals.needs_you ? "need" : "needs"} you`)},{" "}
+      {phrase("waiting", "block-waiting", `${totals.waiting} waiting`)}
+      {totals.draft > 0 && (
+        <>
+          , {phrase("draft", "bg-block", `${totals.draft} ${totals.draft === 1 ? "draft" : "drafts"}`)}
+        </>
+      )}
+      , and{" "}
+      <Link href="/pulls?state=merged" className={`${PHRASE} block-merged`}>
+        {totals.merged} merged
       </Link>
-    </div>
+      .
+    </p>
   );
 }

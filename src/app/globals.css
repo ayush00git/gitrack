@@ -1,7 +1,8 @@
 /*
- * Primer owns colour, type and component styling. Tailwind is used only for our
- * own layout, and its tokens point at Primer's CSS variables so both follow the
- * active theme. Tailwind's reset is left out: Primer ships its own base styles.
+ * Primer provides the controls. Its CSS variables are overridden below with
+ * gitrack's own colours and type, and Tailwind's tokens point at the same
+ * variables, so controls and layout always match. Tailwind's reset is left out:
+ * Primer ships its own base styles.
  */
 @layer theme, base, components, utilities;
 
@@ -31,6 +32,12 @@
 
   --font-*: initial;
   --font-sans: var(--fontStack-system);
+  --color-needs: var(--g-needs);
+  --color-waiting: var(--g-waiting);
+  --color-merged: var(--g-merged);
+  --color-block: var(--g-block);
+  --color-ink: var(--g-ink);
+  --color-paper: var(--g-paper);
   --font-mono: var(--fontStack-monospace);
 
   /* Primer's type scale: 12, 14, 16, 20 and 32px. */
@@ -44,12 +51,18 @@
   --text-lg: var(--base-text-size-lg);
   --text-lg--line-height: 1.5;
   --text-xl: var(--base-text-size-xl);
-  --text-xl--line-height: 1.25;
+  --text-xl--line-height: 1.15;
+  /* The opening line of a page. */
+  --text-hero: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  --text-hero--line-height: 1.2;
+  --text-poster: clamp(2.5rem, 1.2rem + 6vw, 6.5rem);
+  --text-poster--line-height: 1.15;
 
   --radius-*: initial;
   --radius-sm: var(--borderRadius-small);
   --radius-md: var(--borderRadius-medium);
   --radius-lg: var(--borderRadius-large);
+  --radius-block: 1.25rem;
   --radius-full: var(--borderRadius-full);
 
   --shadow-*: initial;
@@ -60,6 +73,159 @@
   --breakpoint-md: 48rem;
   --breakpoint-lg: 63.25rem;
   --breakpoint-xl: 80rem;
+}
+
+/* Ink on paper, and one colour per state. */
+html {
+  --g-paper: #ffffff;
+  --g-ink: #17141f;
+  --g-ink-soft: #5f5a6b;
+  --g-block: #f2f1f5;
+  --g-block-hover: #e8e6ee;
+  --g-line: #dcd9e4;
+  --g-needs: #ffc53d;
+  --g-waiting: #dcd5fb;
+  --g-merged: #bfe8d2;
+  --g-link: #4b35c4;
+}
+
+html[data-color-mode="dark"] {
+  --g-paper: #121017;
+  --g-ink: #f4f2f8;
+  --g-ink-soft: #a9a3b8;
+  --g-block: #1e1b26;
+  --g-block-hover: #2a2634;
+  --g-line: #353042;
+  --g-needs: #ffc53d;
+  --g-waiting: #453a78;
+  --g-merged: #1f5a41;
+  --g-link: #b3a4ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-color-mode="auto"] {
+    --g-paper: #121017;
+    --g-ink: #f4f2f8;
+    --g-ink-soft: #a9a3b8;
+    --g-block: #1e1b26;
+    --g-block-hover: #2a2634;
+    --g-line: #353042;
+    --g-needs: #ffc53d;
+    --g-waiting: #453a78;
+    --g-merged: #1f5a41;
+    --g-link: #b3a4ff;
+  }
+}
+
+/* All three attributes, to win over every one of Primer's own theme selectors. */
+html[data-color-mode][data-light-theme][data-dark-theme] {
+  --fontStack-system: var(--font-bricolage), system-ui, sans-serif;
+  --fontStack-sansSerif: var(--fontStack-system);
+  --fontStack-sansSerifDisplay: var(--fontStack-system);
+  --borderRadius-medium: 0.625rem;
+  --borderRadius-large: 1rem;
+
+  --bgColor-default: var(--g-paper);
+  --bgColor-muted: var(--g-block);
+  --bgColor-inset: var(--g-paper);
+  --bgColor-accent-muted: var(--g-waiting);
+  --fgColor-default: var(--g-ink);
+  --fgColor-muted: var(--g-ink-soft);
+  --fgColor-accent: var(--g-link);
+  --fgColor-link: var(--g-link);
+  --borderColor-default: var(--g-line);
+  --borderColor-muted: var(--g-line);
+  --borderColor-accent-emphasis: var(--g-ink);
+  --focus-outlineColor: var(--g-link);
+  --focus-outline-color: var(--g-link);
+
+  --overlay-bgColor: var(--g-paper);
+  --control-bgColor-rest: var(--g-block);
+  --control-bgColor-hover: var(--g-block-hover);
+  --control-borderColor-rest: var(--g-line);
+  --control-transparent-bgColor-hover: var(--g-block);
+  --control-transparent-bgColor-active: var(--g-block-hover);
+  --control-transparent-bgColor-selected: var(--g-block);
+  --control-checked-bgColor-rest: var(--g-ink);
+  --control-checked-bgColor-hover: var(--g-ink);
+  --control-checked-borderColor-rest: var(--g-ink);
+  --control-checked-fgColor-rest: var(--g-paper);
+
+  --button-default-bgColor-rest: var(--g-block);
+  --button-default-bgColor-hover: var(--g-block-hover);
+  --button-default-bgColor-active: var(--g-block-hover);
+  --button-default-borderColor-rest: transparent;
+  --button-default-borderColor-hover: transparent;
+  --button-default-borderColor-active: transparent;
+  --button-default-fgColor-rest: var(--g-ink);
+  --button-default-shadow-resting: none;
+  --button-primary-bgColor-rest: var(--g-ink);
+  --button-primary-bgColor-hover: color-mix(in srgb, var(--g-ink) 85%, var(--g-paper));
+  --button-primary-bgColor-active: color-mix(in srgb, var(--g-ink) 80%, var(--g-paper));
+  --button-primary-borderColor-rest: transparent;
+  --button-primary-borderColor-hover: transparent;
+  --button-primary-borderColor-active: transparent;
+  --button-primary-fgColor-rest: var(--g-paper);
+  --button-primary-iconColor-rest: var(--g-paper);
+  --button-primary-bgColor-disabled: var(--g-block);
+  --button-primary-borderColor-disabled: transparent;
+  --button-primary-fgColor-disabled: var(--g-ink-soft);
+  --button-invisible-fgColor-rest: var(--g-ink);
+  --button-invisible-iconColor-rest: var(--g-ink);
+  --button-invisible-bgColor-hover: var(--g-block);
+}
+
+/*
+ * A solid block of one state's colour. Everything inside is set in one ink, icons
+ * too: on a strong colour their own ones would be hard to see.
+ */
+.block-needs,
+.block-waiting,
+.block-merged,
+.block-ink {
+  --fgColor-default: var(--block-ink);
+  --fgColor-muted: color-mix(in srgb, var(--block-ink) 78%, var(--block-fill));
+  --fgColor-accent: var(--block-ink);
+  --fgColor-danger: var(--block-ink);
+  --fgColor-attention: var(--block-ink);
+  --fgColor-success: var(--block-ink);
+  --fgColor-open: var(--block-ink);
+  --fgColor-closed: var(--block-ink);
+  --fgColor-done: var(--block-ink);
+  --fgColor-draft: var(--block-ink);
+  background-color: var(--block-fill);
+  color: var(--block-ink);
+}
+.block-needs {
+  --block-fill: var(--g-needs);
+  /* Marigold is bright in both themes. */
+  --block-ink: #17141f;
+}
+.block-waiting {
+  --block-fill: var(--g-waiting);
+  --block-ink: var(--g-ink);
+}
+.block-merged {
+  --block-fill: var(--g-merged);
+  --block-ink: var(--g-ink);
+}
+.block-ink {
+  --block-fill: var(--g-ink);
+  --block-ink: var(--g-paper);
+}
+
+/* A phrase marked in one state's colour. Never breaks, so marks on two lines can't overlap. */
+.mark {
+  display: inline-block;
+  padding: 0.04em 0.2em 0.08em;
+  border-radius: 0.22em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+select,
+input {
+  font-family: inherit;
 }
 
 @layer base {

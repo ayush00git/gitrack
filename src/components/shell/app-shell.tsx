@@ -27,20 +27,18 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
         >
           Skip to content
         </a>
-        <header className="border-b border-line-muted bg-inset">
-          <div className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
-            <div className="flex h-16 items-center justify-between gap-4">
-              <Wordmark />
-              <div className="flex items-center gap-2 sm:gap-4">
-                <SyncControl />
-                <CommandPalette />
-                <UserMenu user={user} />
-              </div>
-            </div>
+        <header className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 md:px-8">
+          <Wordmark />
+          <div className="order-last basis-full md:order-none md:basis-auto">
             <MainNav />
           </div>
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <SyncControl />
+            <CommandPalette />
+            <UserMenu user={user} />
+          </div>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 outline-none md:px-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-12 outline-none md:px-8 md:pt-10">
           <SyncNotice />
           {children}
         </main>

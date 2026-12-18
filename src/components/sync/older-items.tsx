@@ -49,7 +49,7 @@ export function OlderItems() {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-6 flex flex-col items-center gap-2 border-t border-line-muted pt-5 text-sm text-fg-muted">
+    <div className="mt-6 flex flex-col items-center gap-2 pt-5 text-sm text-fg-muted">
       {children}
     </div>
   );

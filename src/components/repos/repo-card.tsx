@@ -1,11 +1,12 @@
 import {
+  CheckCircleFillIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
   GitPullRequestIcon,
   IssueClosedIcon,
   IssueOpenedIcon,
 } from "@primer/octicons-react";
-import { Avatar, Checkbox } from "@primer/react";
+import { Avatar } from "@primer/react";
 import { memo } from "react";
 import { AvailabilityNote } from "@/components/lists/item-meta";
 import { pluralize } from "@/lib/format";
@@ -32,27 +33,37 @@ export const RepoCard = memo(function RepoCard({ item, login, isChecked, onToggl
     { icon: IssueClosedIcon, className: "text-done", total: issues.closed, label: "closed issues" },
   ];
   return (
-    <label className="flex h-full cursor-pointer flex-col gap-3 rounded-lg border border-line p-4 hover:bg-hover has-[:checked]:border-line-accent has-[:checked]:bg-accent-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+    <label
+      className={`flex h-full min-h-48 cursor-pointer flex-col gap-4 rounded-block p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isChecked ? "block-ink" : "bg-block hover:bg-hover"}`}
+    >
       <span className="flex items-start gap-3">
-        <Avatar src={item.ownerAvatarUrl} size={32} square alt="" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs text-fg-muted">{owner}</span>
-          <span className="block truncate text-base font-semibold" title={repo.nameWithOwner}>
+          <span className="block truncate text-sm text-fg-muted">{owner}</span>
+          <span className="line-clamp-2 text-lg leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]" title={repo.nameWithOwner}>
             {name}
           </span>
         </span>
-        <Checkbox checked={isChecked} onChange={(event) => onToggle(item.id, event.target.checked)} />
+        {/* The tick takes the avatar's place. The real checkbox is there for keyboards and screen readers. */}
+        <span className="relative flex size-10 shrink-0 items-center justify-center">
+          {isChecked ? <CheckCircleFillIcon size={32} /> : <Avatar src={item.ownerAvatarUrl} size={40} square alt="" />}
+          <input
+            type="checkbox"
+            className="sr-only"
+            checked={isChecked}
+            onChange={(event) => onToggle(item.id, event.target.checked)}
+          />
+        </span>
       </span>
-      <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
+      <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 text-sm">
         {counts.map(({ icon: CountIcon, className, total, label }) => (
           <span key={label} className="inline-flex items-center gap-1" title={`${total} ${label}`}>
-            <CountIcon size={14} className={className} />
+            <CountIcon size={16} className={className} />
             {total.toLocaleString("en")}
             <span className="sr-only"> {label}</span>
           </span>
         ))}
       </span>
-      <span className="mt-auto flex flex-wrap gap-x-3 text-xs text-fg-muted">
+      <span className="flex flex-wrap gap-x-3 text-sm text-fg-muted">
         <Contributions item={item} login={login} />
         {item.lastContributionAt && (
           <span>
@@ -82,7 +93,7 @@ function Contributions({ item, login }: Pick<RepoCardProps, "item" | "login">) {
           {repo.isUnavailable ? (
             pluralize(total, noun)
           ) : (
-            <a href={`${repo.url}/${path}?q=${encodeURIComponent(`is:${type} author:${login}`)}`} target="_blank" rel="noreferrer">
+            <a href={`${repo.url}/${path}?q=${encodeURIComponent(`is:${type} author:${login}`)}`} target="_blank" rel="noreferrer" className="underline">
               {pluralize(total, noun)}
               <span className="sr-only"> in {repo.nameWithOwner} (opens GitHub in a new tab)</span>
             </a>

@@ -12,8 +12,6 @@ import type {
 } from "@/types/domain";
 
 export const PAGE_SIZE = 25;
-/** How many repos the lists offer as one-click filters. */
-export const TOP_REPOS = 12;
 /** How many finished PRs, open issues and closed issues a repo page shows. */
 export const OVERVIEW_SIZE = 8;
 

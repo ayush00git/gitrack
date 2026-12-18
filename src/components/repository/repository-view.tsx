@@ -4,6 +4,7 @@ import { MarkGithubIcon, RepoIcon } from "@primer/octicons-react";
 import { LinkButton } from "@primer/react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { blockOf } from "@/components/inbox/repo-tile";
 import { GroupSection } from "@/components/inbox/inbox-section";
 import { AvailabilityNote } from "@/components/lists/item-meta";
 import { IssueRow, PullRequestRow } from "@/components/lists/item-rows";
@@ -68,27 +69,32 @@ function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWind
   return (
     <>
       {!isWindow && <RepositoryBreadcrumb />}
-      <PageTitle
-        actions={
-          !repo.isUnavailable && (
-            <LinkButton href={repo.url} leadingVisual={MarkGithubIcon}>
-              Open on GitHub
-            </LinkButton>
-          )
-        }
-      >
-        {repo.nameWithOwner}
-      </PageTitle>
-      <div className="-mt-3 mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-muted">
-        <span>
-          {pluralize(pullRequests.open + finishedCount, "pull request")}, {pullRequests.merged.toLocaleString("en")} merged
-        </span>
-        <span>{pluralize(issues.open + issues.closed, "issue")}</span>
-        <AvailabilityNote isUnavailable={repo.isUnavailable} isArchived={repo.isArchived} />
-      </div>
+      <header className={`mb-12 flex flex-wrap items-end justify-between gap-6 rounded-block p-6 md:p-10 ${blockOf(Object.values(groups).flat())}`}>
+        <div className="min-w-0">
+          <h1 className="font-semibold tracking-tight [overflow-wrap:anywhere]">
+            <span className="block text-lg font-normal tracking-normal text-fg-muted">
+              {repo.nameWithOwner.split("/")[0]}
+            </span>
+            <span className="text-hero">{repo.nameWithOwner.split("/")[1]}</span>
+          </h1>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base text-fg-muted">
+            <span>
+              {pluralize(pullRequests.open + finishedCount, "pull request")}, {pullRequests.merged.toLocaleString("en")}{" "}
+              merged
+            </span>
+            <span>{pluralize(issues.open + issues.closed, "issue")}</span>
+            <AvailabilityNote isUnavailable={repo.isUnavailable} isArchived={repo.isArchived} />
+          </div>
+        </div>
+        {!repo.isUnavailable && (
+          <LinkButton href={repo.url} leadingVisual={MarkGithubIcon} variant="primary">
+            Open on GitHub
+          </LinkButton>
+        )}
+      </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-2 lg:gap-12">
-        <div className="flex min-w-0 flex-col gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="flex min-w-0 flex-col gap-10">
           {overview.openPullRequests.length === 0 && (
             <Section title="Open pull requests" count={0}>
               <p className="text-sm text-fg-muted">You have no open pull requests here.</p>
@@ -116,7 +122,7 @@ function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWind
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-10">
           <Section
             title="Open issues"
             count={issues.open}

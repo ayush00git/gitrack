@@ -26,7 +26,7 @@ export function LoadMore({ isLoading, error, onLoad }: LoadMoreProps) {
   }, [isWaiting]);
 
   return (
-    <div ref={ref} className="border-t border-line-muted">
+    <div ref={ref} >
       {isLoading ? (
         <ItemListSkeleton rows={3} />
       ) : (

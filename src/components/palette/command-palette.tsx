@@ -1,8 +1,7 @@
 "use client";
 
 import { SearchIcon } from "@primer/octicons-react";
-import { Button, IconButton } from "@primer/react";
-import { KeybindingHint } from "@primer/react/experimental";
+import { IconButton } from "@primer/react";
 import { useEffect, useState } from "react";
 import { PaletteDialog } from "./palette-dialog";
 
@@ -28,19 +27,7 @@ export function CommandPalette() {
   const open = () => setIsOpen(true);
   return (
     <>
-      <div className="hidden md:block">
-        <Button
-          leadingVisual={SearchIcon}
-          trailingVisual={<KeybindingHint keys="Mod+k" size="small" />}
-          aria-haspopup="dialog"
-          onClick={open}
-        >
-          {LABEL}
-        </Button>
-      </div>
-      <div className="md:hidden">
-        <IconButton icon={SearchIcon} aria-label={LABEL} aria-haspopup="dialog" onClick={open} />
-      </div>
+      <IconButton variant="invisible" icon={SearchIcon} aria-label={LABEL} aria-haspopup="dialog" keybindingHint="Mod+k" onClick={open} />
       {isOpen && <PaletteDialog onClose={() => setIsOpen(false)} />}
     </>
   );

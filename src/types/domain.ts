@@ -143,16 +143,9 @@ export interface Paginated<T> {
   total: number;
 }
 
-export interface RepoCount {
-  name: string;
-  count: number;
-}
-
 /** Tab counts respect search and repo but not state, so tabs show where matches are. */
 export interface ItemList<T, State extends string> extends Paginated<T> {
   counts: Record<State, number>;
-  /** The repos with most matches for the search and state, whatever repo is chosen. */
-  topRepos: RepoCount[];
 }
 
 export type PullRequestList = ItemList<PullRequest, PullRequestState>;

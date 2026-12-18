@@ -11,8 +11,8 @@ import type {
 
 export const MAX_SEARCH_LENGTH = 200;
 
-export const PULL_REQUEST_STATES = ["OPEN", "MERGED", "CLOSED"] as const satisfies readonly PullRequestState[];
-export const ISSUE_STATES = ["OPEN", "CLOSED"] as const satisfies readonly IssueState[];
+const PULL_REQUEST_STATES = ["OPEN", "MERGED", "CLOSED"] as const satisfies readonly PullRequestState[];
+const ISSUE_STATES = ["OPEN", "CLOSED"] as const satisfies readonly IssueState[];
 
 const ITEM_SORTS = ["updated-desc", "updated-asc", "created-desc", "created-asc"] as const satisfies readonly ItemSort[];
 

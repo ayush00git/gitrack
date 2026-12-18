@@ -13,7 +13,6 @@ import { ITEM_SORT_OPTIONS } from "./item-sort-options";
 import { ListResults } from "./list-results";
 import { ListToolbar } from "./list-toolbar";
 import { RepoFilter } from "./repo-filter";
-import { WithRepoSidebar } from "./repo-sidebar";
 import { type StateTab, StateTabs } from "./state-tabs";
 import { useInfiniteList } from "./use-infinite-list";
 import { useListNavigation } from "./use-list-navigation";
@@ -45,33 +44,31 @@ export function PullRequestList({ query }: { query: PullRequestQuery }) {
       >
         <RepoFilter repo={query.repo} onChange={(repo) => navigation.navigate({ repo })} />
       </ListToolbar>
-      <WithRepoSidebar navigation={navigation} repos={list.latest?.topRepos} current={query.repo}>
-        <StateTabs tabs={TABS} current={query.state} counts={counts} navigation={navigation} />
-        <ListResults
-          list={list}
-          navigation={navigation}
-          noun="pull request"
-          icon={GitPullRequestIcon}
-          empty={
-            hasAny
-              ? { title: `No ${query.state.toLowerCase()} pull requests` }
-              : {
-                  title: "No pull requests yet",
-                  description: "Pull requests you open in public GitHub repositories show up here.",
-                }
-          }
-          noMatches={describeNoMatches(query, "pull requests", TABS, counts)}
-          clearFilters={{ search: undefined, repo: undefined }}
-        >
-          {(items) => (
-            <ItemList label="Pull requests">
-              {items.map((item) => (
-                <PullRequestRow key={item.id} item={item} />
-              ))}
-            </ItemList>
-          )}
-        </ListResults>
-      </WithRepoSidebar>
+      <StateTabs tabs={TABS} current={query.state} counts={counts} navigation={navigation} />
+      <ListResults
+        list={list}
+        navigation={navigation}
+        noun="pull request"
+        icon={GitPullRequestIcon}
+        empty={
+          hasAny
+            ? { title: `No ${query.state.toLowerCase()} pull requests` }
+            : {
+                title: "No pull requests yet",
+                description: "Pull requests you open in public GitHub repositories show up here.",
+              }
+        }
+        noMatches={describeNoMatches(query, "pull requests", TABS, counts)}
+        clearFilters={{ search: undefined, repo: undefined }}
+      >
+        {(items) => (
+          <ItemList label="Pull requests">
+            {items.map((item) => (
+              <PullRequestRow key={item.id} item={item} />
+            ))}
+          </ItemList>
+        )}
+      </ListResults>
     </>
   );
 }

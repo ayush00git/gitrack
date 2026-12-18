@@ -1,4 +1,4 @@
-/** Up to three repos side by side. */
+/** Blocks side by side. The ones in the last row grow, so the wall has no hole at its end. */
 export function WallGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">{children}</div>;
+  return <div className="flex flex-wrap gap-4 *:min-w-0 *:grow *:basis-full sm:*:basis-80">{children}</div>;
 }

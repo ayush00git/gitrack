@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, CounterLabel } from "@primer/react";
+import { Button } from "@primer/react";
 import { useId, useState } from "react";
 import { ItemList } from "@/components/ui/item-row";
 import type { InboxGroup } from "@/lib/inbox/classify";
@@ -13,8 +13,7 @@ const GROUP_TITLES: Record<InboxGroup, string> = {
   draft: "Drafts",
 };
 
-/** "Needs you" has a larger, darker heading; the other groups stay quiet. */
-export function InboxSection({
+function InboxSection({
   group,
   count,
   children,
@@ -24,12 +23,11 @@ export function InboxSection({
   children: React.ReactNode;
 }) {
   const headingId = useId();
-  const type = group === "needs_you" ? "text-base text-fg" : "text-sm text-fg-muted";
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className={`mb-1 flex min-h-6 items-center gap-2 font-semibold ${type}`}>
+      <h2 id={headingId} className="mb-2 flex min-h-8 items-baseline gap-2 text-lg font-semibold">
         {GROUP_TITLES[group]}
-        {count !== undefined && <CounterLabel>{count}</CounterLabel>}
+        {count !== undefined && <span className="font-normal text-fg-muted">{count}</span>}
       </h2>
       {children}
     </section>

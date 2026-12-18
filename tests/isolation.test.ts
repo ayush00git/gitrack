@@ -60,7 +60,6 @@ it("only ever returns the caller's rows", async () => {
 
     expect(await data.getRepository(`${other.login}/own`)).toBeNull();
     expect([shared?.openPullRequests.length, shared?.openIssues.length]).toEqual([1, 1]);
-    expect(pulls.topRepos).toHaveLength(2);
     expect(open).toHaveLength(2);
     expect(pulls.counts).toEqual({ OPEN: 2, MERGED: 1, CLOSED: 0 });
     expect(issueList.counts).toEqual({ OPEN: 2, CLOSED: 0 });

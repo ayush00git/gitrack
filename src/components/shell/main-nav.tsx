@@ -1,15 +1,13 @@
 "use client";
 
-import { GitPullRequestIcon, InboxIcon, IssueOpenedIcon, RepoIcon } from "@primer/octicons-react";
-import { UnderlineNav } from "@primer/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/", label: "Inbox", icon: <InboxIcon /> },
-  { href: "/pulls", label: "Pull requests", icon: <GitPullRequestIcon /> },
-  { href: "/issues", label: "Issues", icon: <IssueOpenedIcon /> },
-  { href: "/repositories", label: "Repositories", icon: <RepoIcon /> },
+  { href: "/", label: "Inbox" },
+  { href: "/pulls", label: "Pulls", fullLabel: "Pull requests" },
+  { href: "/issues", label: "Issues" },
+  { href: "/repositories", label: "Repos", fullLabel: "Repositories" },
 ];
 
 /** A page below a section, such as one repository, still marks the section. */
@@ -20,20 +18,22 @@ function isCurrent(href: string, pathname: string) {
 
 export function MainNav() {
   const pathname = usePathname();
-  // The header draws the line below, so the shadow would double it.
   return (
-    <UnderlineNav aria-label="Main" variant="flush" hideIconsBreakpoint={null} className="[box-shadow:none]!">
-      {ITEMS.map(({ href, label, icon }) => (
-        <UnderlineNav.Item
-          key={href}
-          as={Link}
-          href={href}
-          leadingVisual={icon}
-          aria-current={isCurrent(href, pathname)}
-        >
-          {label}
-        </UnderlineNav.Item>
-      ))}
-    </UnderlineNav>
+    <nav aria-label="Main">
+      <ul className="-mx-3 flex md:mx-0">
+        {ITEMS.map(({ href, label, fullLabel }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-label={fullLabel}
+              aria-current={isCurrent(href, pathname)}
+              className="flex h-9 items-center rounded-full px-3 text-base text-fg-muted hover:text-fg hover:no-underline aria-[current]:font-semibold aria-[current]:text-fg"
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

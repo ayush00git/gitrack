@@ -10,16 +10,22 @@ function explainSignInError(code: string): string {
   return "Sign-in didn't work. Try again in a moment.";
 }
 
+function Phrase({ className, children }: { className: string; children: React.ReactNode }) {
+  return <span className={`mark ${className}`}>{children}</span>;
+}
+
 export function Landing({ errorCode }: { errorCode?: string }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-4 py-6 md:px-6">
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-4 py-6 md:px-8">
         <Wordmark />
-        <div className="my-auto max-w-[36rem] py-12">
-          <h1 className="text-xl font-semibold text-balance">Every pull request and issue you&apos;ve opened, in one place</h1>
-          <p className="mt-4 text-base text-fg-muted">
-            gitrack shows which of your pull requests need you, which are waiting on someone else, and what got
-            merged, across every public repository you contribute to.
+        <div className="my-auto py-12">
+          <h1 className="max-w-[14em] text-poster font-semibold tracking-tight">
+            Know which pull requests <Phrase className="block-needs">need you</Phrase>, which are{" "}
+            <Phrase className="block-waiting">waiting</Phrase>, and what got <Phrase className="block-merged">merged</Phrase>.
+          </h1>
+          <p className="mt-6 max-w-[34rem] text-lg text-fg-muted">
+            Pick the public repositories you contribute to. gitrack keeps track of everything you opened there.
           </p>
           {errorCode && (
             <p role="alert" className="mt-6 flex gap-2 text-sm">
@@ -29,10 +35,10 @@ export function Landing({ errorCode }: { errorCode?: string }) {
               {explainSignInError(errorCode)}
             </p>
           )}
-          <form action={signInWithGitHub} className="mt-6">
+          <form action={signInWithGitHub} className="mt-8">
             <SignInButton />
           </form>
-          <p className="mt-6 text-sm text-fg-muted">
+          <p className="mt-8 max-w-[34rem] text-sm text-fg-muted">
             Public repositories only. To read private ones, GitHub would make us ask for write access too, so we
             don&apos;t. gitrack reads your public activity and profile, and never changes anything on GitHub.
           </p>

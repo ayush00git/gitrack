@@ -85,7 +85,7 @@ export function RepoPicker({ login }: { login: string }) {
       <RepoGrid>
         {shown.map((item) => (
           // Cards outside the screen aren't laid out until they get close.
-          <li key={item.id} className="[contain-intrinsic-size:auto_154px] [content-visibility:auto]">
+          <li key={item.id} className="[contain-intrinsic-size:auto_198px] [content-visibility:auto]">
             <RepoCard item={item} login={login} isChecked={isChosen(item)} onToggle={toggle} />
           </li>
         ))}
@@ -109,8 +109,8 @@ export function RepoPicker({ login }: { login: string }) {
 
   return (
     <>
-      <PageTitle>Which repositories do you want to see?</PageTitle>
-      <p className="-mt-3 mb-5 text-sm text-fg-muted">
+      <PageTitle>What do you want to keep an eye on?</PageTitle>
+      <p className="-mt-2 mb-8 max-w-[42rem] text-base text-fg-muted">
         These are all the public repositories where you&apos;ve opened a pull request or an issue yourself, open or closed. gitrack loads only
         the ones you pick, and you can change them any time.
       </p>
@@ -167,9 +167,9 @@ export function RepoPicker({ login }: { login: string }) {
 
       {content}
 
-      <div className="sticky bottom-0 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-4 py-3 md:-mx-6 md:px-6">
-        <div className="text-sm">
-          <span className="font-semibold">{pluralize(chosenIds.length, "repository", "repositories")} chosen</span>
+      <div className="sticky bottom-4 z-10 mx-auto mt-8 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-block bg-canvas py-3 pr-3 pl-6 outline-1 outline-line">
+        <div className="text-base">
+          <span className="font-semibold">{chosenIds.length.toLocaleString("en")} chosen</span>
           {save.error && (
             <span role="alert" className="ml-3 text-danger">
               {save.error.message}

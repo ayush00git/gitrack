@@ -69,7 +69,7 @@ export function InboxView() {
           ))}
         </WallGrid>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+        <div className="flex flex-wrap items-center gap-3 text-lg text-fg-muted">
           {group ? EMPTY_TEXT[group] : "You have no open pull requests."}
           {group && (
             <Button size="small" onClick={() => setGroup(null)}>
@@ -79,15 +79,15 @@ export function InboxView() {
         </div>
       )}
       {!group && quiet.length > 0 && (
-        <section aria-labelledby="quiet-repos" className="mt-8">
-          <h2 id="quiet-repos" className="mb-3 text-sm font-semibold text-fg-muted">
-            No open pull requests
+        <section aria-labelledby="quiet-repos" className="mt-10">
+          <h2 id="quiet-repos" className="mb-3 text-base text-fg-muted">
+            Quiet right now
           </h2>
-          <WallGrid>
+          <div className="flex flex-wrap gap-2">
             {quiet.map((summary) => (
               <QuietTile key={summary.id} summary={summary} onOpen={repoWindow.open} />
             ))}
-          </WallGrid>
+          </div>
         </section>
       )}
       <OlderItems />

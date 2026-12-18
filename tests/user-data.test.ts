@@ -203,21 +203,4 @@ describe("repositories on their own", () => {
     expect(await data.getRepository("acme/nope")).toBeNull();
     expect(await stranger.getRepository("acme/app")).toBeNull();
   });
-
-  it("counts top repos for the state and search, whatever repo is chosen", async () => {
-    await addRepo("a/one");
-    await addRepo("b/two");
-    await addPull("a/one", 1, { title: "fix" });
-    await addPull("b/two", 2, { title: "fix" });
-    await addPull("b/two", 3);
-    await addPull("b/two", 4, { state: "MERGED" });
-    const query = { state: "OPEN", sort: "updated-desc", page: 1 } as const;
-    const all = [{ name: "b/two", count: 2 }, { name: "a/one", count: 1 }];
-    expect((await data.listPullRequests(query)).topRepos).toEqual(all);
-    expect((await data.listPullRequests({ ...query, repo: "a/one" })).topRepos).toEqual(all);
-    expect((await data.listPullRequests({ ...query, search: "fix" })).topRepos).toEqual([
-      { name: "a/one", count: 1 },
-      { name: "b/two", count: 1 },
-    ]);
-  });
 });

@@ -26,8 +26,8 @@ export function StateTabs<Query extends PullRequestQuery | IssueQuery>({
   navigation,
 }: StateTabsProps<Query>) {
   return (
-    <nav aria-label="Filter by state" className="mb-1 border-b border-line-muted pb-2">
-      <ul className="-mx-2 flex flex-wrap">
+    <nav aria-label="Filter by state" className="mb-4">
+      <ul className="flex flex-wrap gap-x-6 gap-y-1">
         {tabs.map(({ state, label, icon: TabIcon }) => {
           const count = counts?.[state];
           return (
@@ -36,7 +36,7 @@ export function StateTabs<Query extends PullRequestQuery | IssueQuery>({
                 navigation={navigation}
                 change={{ state } as Partial<Query>}
                 aria-current={state === current ? "page" : undefined}
-                className="flex h-8 items-center gap-1.5 rounded-md px-2 text-fg-muted hover:bg-hover hover:no-underline aria-[current]:font-semibold aria-[current]:text-fg"
+                className="flex items-center gap-2 border-b-[3px] border-transparent py-1 text-lg text-fg-muted hover:text-fg hover:no-underline aria-[current]:border-ink aria-[current]:font-semibold aria-[current]:text-fg"
               >
                 <TabIcon />
                 {label}
