@@ -1,0 +1,118 @@
+# gitrack
+
+Tracks every pull request and issue you've opened on GitHub, across all the public repositories you contribute to. The inbox answers three questions: what needs you now, what you're waiting on, and what got merged.
+
+gitrack is read-only: it never changes anything on GitHub. It isn't affiliated with GitHub.
+
+## What it does
+
+- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words.
+- **Pull requests, Issues and Repositories:** everything you've opened, with search, filters and sorting kept in the URL, so you can bookmark a view.
+- **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
+- **Sync:** imports everything the first time, then only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
+
+## Setup
+
+You need Node.js 22.13 or newer, and PostgreSQL (developed on version 16).
+
+### 1. Install
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Generate a value for `AUTH_SECRET` and another for `TOKEN_ENCRYPTION_KEY` in `.env`, running this once for each:
+
+```bash
+openssl rand -base64 32
+```
+
+### 2. Create the databases
+
+On Debian or Ubuntu, with a password of your choice:
+
+```bash
+sudo apt install -y postgresql
+sudo -u postgres psql <<'SQL'
+CREATE ROLE gitrack LOGIN PASSWORD 'choose-a-password';
+CREATE DATABASE gitrack OWNER gitrack;
+CREATE DATABASE gitrack_test OWNER gitrack;
+SQL
+```
+
+Put the user and password into `DATABASE_URL` and `TEST_DATABASE_URL`, then create the tables:
+
+```bash
+npm run db:migrate
+```
+
+`gitrack_test` is **erased on every test run**. The tests refuse to run if the database in `TEST_DATABASE_URL` has a name that doesn't end in `_test`.
+
+### 3. Create a GitHub OAuth app
+
+1. Open <https://github.com/settings/applications/new>.
+2. Enter:
+   - **Homepage URL:** `http://localhost:3000`
+   - **Authorization callback URL:** `http://localhost:3000/api/auth/callback/github`
+3. Register the app and generate a client secret.
+4. Put the client ID in `AUTH_GITHUB_ID` and the secret in `AUTH_GITHUB_SECRET`.
+
+Apps with expiring tokens work too: gitrack renews them.
+
+### 4. Start
+
+```bash
+npm run dev
+```
+
+Open <http://localhost:3000>. For a production build, run `npm run build` and then `npm start`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the development server |
+| `npm run build` / `npm start` | Builds and serves for production |
+| `npm run typecheck` | Checks types |
+| `npm run lint` | Runs ESLint |
+| `npm test` | Rebuilds the test database from the migrations, then runs all tests |
+| `npm run db:migrate` | Applies new migrations to `DATABASE_URL` |
+| `npm run db:generate` | Writes a migration after a change to `src/db/schema.ts` |
+
+## How it works
+
+Pages read only from PostgreSQL. A sync copies data from GitHub's GraphQL API into it, on the server.
+
+| Path | Contents |
+| --- | --- |
+| `src/lib/inbox` | The inbox rules, as a pure function. The priority order is documented in `classify.ts` |
+| `src/lib/sync` | The sync: lock, search, mapping and storage |
+| `src/lib/github` | GraphQL client, queries, tokens and error handling |
+| `src/lib/data` | All reads, always bound to one user |
+| `src/lib/auth`, `src/lib/crypto` | Sign-in, account deletion, token encryption |
+| `src/db`, `drizzle` | Schema and migrations |
+| `src/components`, `src/app` | Interface, pages and API routes |
+
+### Privacy and security
+
+- Sign-in asks for the `read:user` scope only.
+- Access tokens are encrypted with AES-256-GCM before they're stored, and each is bound to its user. They're never sent to the browser or logged. The session cookie holds only an internal user id.
+- Every query is limited to the signed-in user.
+- Deleting your account (avatar menu, then Account) removes all stored data and asks GitHub to revoke gitrack's access.
+- If `TOKEN_ENCRYPTION_KEY` changes, stored tokens can't be read and everyone has to sign in again.
+
+## Known limits
+
+- **Public repositories only.** Reading private ones would take GitHub's `repo` scope, which includes write access.
+- **Push times are estimates.** GitHub doesn't expose them, so gitrack uses commit dates. If you push a commit you made long before, a pull request can stay under "Needs you" until you reply or push something newer.
+- **Conflicts can show up late.** GitHub works them out in the background. Until it has, gitrack reports nothing rather than guessing.
+- **Archived repositories** are left out of the inbox, because nobody can act there. Their pull requests are still in the lists.
+- **Very busy pull requests:** only the most recent comments, reviews and review threads are read.
+- **Linked items:** up to five are shown per pull request or issue, with a count of the rest.
+- **Incomplete answers from GitHub** are counted and shown as a warning. A closed pull request or an issue that was missing is fetched again only when it next changes.
+- **Syncs run inside the web server.** If it stops during a sync, the sync can be restarted after two minutes. An interrupted first import starts over, but keeps what it already saved.
+
+## License
+
+[Apache 2.0](LICENSE)
