@@ -6,10 +6,11 @@ gitrack is read-only: it never changes anything on GitHub. It isn't affiliated w
 
 ## What it does
 
-- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words.
+- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words. Beside them, what got merged lately and your most active repositories.
 - **Pull requests, Issues and Repositories:** everything you've opened, with search, filters and sorting kept in the URL, so you can bookmark a view.
+- **A page per repository:** all your open work there, what was merged or closed, and your issues.
 - **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
-- **Sync:** imports everything the first time, then only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
+- **Sync:** imports everything the first time, newest first, so you can start right away. After that, it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
 
 ## Setup
 
