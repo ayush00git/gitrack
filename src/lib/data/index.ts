@@ -99,17 +99,6 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       return rows.map(({ pull, repo }) => toOpenPullRequest(pull, repo));
     },
 
-    async listRecentlyMerged(limit) {
-      const rows = await db
-        .select({ pull: pullRequests, repo: repos })
-        .from(pullRequests)
-        .innerJoin(repos, repoOfPull)
-        .where(and(ownItems(pullRequests, userId), eq(pullRequests.state, "MERGED"), isNotNull(pullRequests.mergedAt)))
-        .orderBy(desc(pullRequests.mergedAt), desc(pullRequests.githubId))
-        .limit(limit);
-      return rows.map(({ pull, repo }) => toPullRequest(pull, repo));
-    },
-
     async listPullRequests(query) {
       const filters = itemFilters(pullRequests, userId, query);
       const [rows, totals, topRepos] = await Promise.all([
@@ -187,7 +176,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
       }));
     },
 
-    async listActiveRepos(limit) {
+    async listActiveRepos() {
       const countWhere = (state: string, column: ItemTable["state"]) =>
         sql<number>`count(*) filter (where ${column} = ${state})`.mapWith(Number);
       const pullTotals = db
@@ -230,11 +219,11 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         .leftJoin(pullTotals, eq(pullTotals.repoId, repos.githubId))
         .leftJoin(issueTotals, eq(issueTotals.repoId, repos.githubId))
         .where(and(eq(repos.userId, userId), eq(repos.isSelected, true), sql`${lastActivity} is not null`))
-        .orderBy(desc(lastActivity), asc(repos.githubId))
-        .limit(limit);
+        .orderBy(desc(lastActivity), asc(repos.githubId));
       return rows.map((row) => ({
         id: row.repo.githubId,
         repo: toRepoRef(row.repo),
+        ownerAvatarUrl: row.repo.ownerAvatarUrl,
         pullRequests: { open: row.pullsOpen ?? 0, merged: row.pullsMerged ?? 0, closed: row.pullsClosed ?? 0 },
         issues: { open: row.issuesOpen ?? 0, closed: row.issuesClosed ?? 0 },
         lastActivityAt: row.lastActivity.toISOString(),
@@ -294,6 +283,7 @@ export function getUserData(userId: string, db: Database = getDb()): UserData {
         summary: {
           id: repo.githubId,
           repo: toRepoRef(repo),
+          ownerAvatarUrl: repo.ownerAvatarUrl,
           pullRequests: { open: pulls.OPEN, merged: pulls.MERGED, closed: pulls.CLOSED },
           issues: { open: issueCounts.OPEN, closed: issueCounts.CLOSED },
           lastActivityAt: new Date(Math.max(...activity)).toISOString(),

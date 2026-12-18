@@ -112,6 +112,7 @@ export interface ContributedRepo {
 export interface RepositorySummary {
   id: string;
   repo: RepoRef;
+  ownerAvatarUrl: string;
   pullRequests: { open: number; merged: number; closed: number };
   issues: { open: number; closed: number };
   lastActivityAt: string;
@@ -160,8 +161,8 @@ export type IssueList = ItemList<Issue, IssueState>;
 export interface InboxData {
   /** Every open PR somebody can act on. */
   pullRequests: OpenPullRequest[];
-  recentlyMerged: PullRequest[];
-  activeRepos: RepositorySummary[];
+  /** The chosen repos that have anything in them, latest activity first. */
+  repos: RepositorySummary[];
 }
 
 /** One repo on its own page. The totals are in `summary`. */

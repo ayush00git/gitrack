@@ -53,14 +53,13 @@ it("only ever returns the caller's rows", async () => {
     const foundPulls = await data.listPullRequests({ ...list, state: "OPEN", search: other.login });
     const foundIssues = await data.listIssues({ ...list, state: "OPEN", repo: `${other.login}/own` });
     const issueList = await data.listIssues({ ...list, state: "OPEN" });
-    const activeRepos = await data.listActiveRepos(10);
+    const activeRepos = await data.listActiveRepos();
     const contributed = await data.listContributedRepos();
     const palette = await data.listPaletteEntries();
     const shared = await data.getRepository("shared/app");
-    const merges = await data.listRecentlyMerged(10);
 
     expect(await data.getRepository(`${other.login}/own`)).toBeNull();
-    expect([shared?.openPullRequests.length, shared?.openIssues.length, merges.length]).toEqual([1, 1, 1]);
+    expect([shared?.openPullRequests.length, shared?.openIssues.length]).toEqual([1, 1]);
     expect(pulls.topRepos).toHaveLength(2);
     expect(open).toHaveLength(2);
     expect(pulls.counts).toEqual({ OPEN: 2, MERGED: 1, CLOSED: 0 });
@@ -70,7 +69,7 @@ it("only ever returns the caller's rows", async () => {
     expect(await data.listRepoNames()).toHaveLength(2);
     expect(palette).toHaveLength(7);
     expect([foundPulls.items, foundIssues.items, foundPulls.counts.OPEN, foundIssues.counts.OPEN]).toEqual([[], [], 0, 0]);
-    expect(JSON.stringify([shared, merges, open, pulls, issueList, activeRepos, contributed, palette, await data.listRepoNames()])).not.toContain(other.login);
+    expect(JSON.stringify([shared, open, pulls, issueList, activeRepos, contributed, palette, await data.listRepoNames()])).not.toContain(other.login);
   }
 });
 

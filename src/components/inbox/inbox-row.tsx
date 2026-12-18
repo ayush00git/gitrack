@@ -28,7 +28,7 @@ const REASON_ICONS: Record<ReasonCode, { icon: Icon; className: string }> = {
   draft: { icon: GitPullRequestDraftIcon, className: "text-draft" },
 };
 
-function ReasonIcon({ code, size }: { code: ReasonCode; size: number }) {
+export function ReasonIcon({ code, size }: { code: ReasonCode; size: number }) {
   const { icon: CodeIcon, className } = REASON_ICONS[code];
   return <CodeIcon size={size} className={`shrink-0 ${className}`} />;
 }

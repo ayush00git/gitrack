@@ -152,12 +152,11 @@ describe("repositories", () => {
   });
 
   it("adds up PRs and issues separately, and leaves out repos without any", async () => {
-    const list = await data.listActiveRepos(10);
+    const list = await data.listActiveRepos();
     expect(list).toMatchObject([
       { repo: { nameWithOwner: "acme/alpha" }, pullRequests: { open: 0, merged: 0, closed: 0 }, issues: { open: 2, closed: 1 }, lastActivityAt: day(9).toISOString() },
       { repo: { nameWithOwner: "acme/Beta" }, pullRequests: { open: 1, merged: 1, closed: 0 }, issues: { open: 0, closed: 0 }, lastActivityAt: day(5).toISOString() },
     ]);
-    expect(await data.listActiveRepos(1)).toHaveLength(1);
   });
 
   it("lists repo names and palette entries", async () => {
@@ -220,14 +219,5 @@ describe("repositories on their own", () => {
       { name: "a/one", count: 1 },
       { name: "b/two", count: 1 },
     ]);
-  });
-
-  it("lists the latest merges first", async () => {
-    await addRepo("acme/app");
-    await addPull("acme/app", 1, { state: "MERGED", mergedAt: day(3), updatedAt: day(9) });
-    await addPull("acme/app", 2, { state: "MERGED", mergedAt: day(5) });
-    await addPull("acme/app", 3, { state: "CLOSED", closedAt: day(6) });
-    expect((await data.listRecentlyMerged(5)).map(({ number }) => number)).toEqual([2, 1]);
-    expect(await data.listRecentlyMerged(1)).toHaveLength(1);
   });
 });

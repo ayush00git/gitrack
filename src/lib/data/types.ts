@@ -4,7 +4,6 @@ import type {
   IssueQuery,
   OpenPullRequest,
   PaletteEntry,
-  PullRequest,
   PullRequestList,
   PullRequestQuery,
   RepositoryOverview,
@@ -30,14 +29,12 @@ export interface UserData {
    * archived repos, and PRs or repos GitHub no longer returns.
    */
   listOpenPullRequests(): Promise<OpenPullRequest[]>;
-  /** The latest merges first. */
-  listRecentlyMerged(limit: number): Promise<PullRequest[]>;
   listPullRequests(query: PullRequestQuery): Promise<PullRequestList>;
   listIssues(query: IssueQuery): Promise<IssueList>;
   /** Every repo the user opened something in, chosen or not, latest first. */
   listContributedRepos(): Promise<ContributedRepo[]>;
-  /** The chosen repos with the latest activity. */
-  listActiveRepos(limit: number): Promise<RepositorySummary[]>;
+  /** The chosen repos that have anything in them, latest activity first. */
+  listActiveRepos(): Promise<RepositorySummary[]>;
   /** Null when no chosen repo of that name has anything in it. Ignores case. */
   getRepository(nameWithOwner: string): Promise<RepositoryOverview | null>;
   /** Names of the chosen repos, A to Z, for the repo filter. */

@@ -23,7 +23,8 @@ import type { RepositoryOverview } from "@/types/domain";
 import { RepositoryBreadcrumb } from "./repository-breadcrumb";
 import { RepositorySkeleton } from "./repository-skeleton";
 
-export function RepositoryView({ name }: { name: string }) {
+/** On its own page, or in a window over the inbox, where the way back is the close button. */
+export function RepositoryView({ name, isWindow = false }: { name: string; isWindow?: boolean }) {
   const sync = useSyncStatus();
   const result = useQuery({
     queryKey: queryKeys.repository(name),
@@ -31,11 +32,11 @@ export function RepositoryView({ name }: { name: string }) {
     queryFn: ({ signal }) => apiFetch<RepositoryOverview | null>(`/api${repoPath(name)}`, { signal }),
   });
 
-  if (result.data) return <Overview overview={result.data} />;
+  if (result.data) return <Overview overview={result.data} isWindow={isWindow} />;
 
   let content: React.ReactNode;
   if (result.isError) content = <ErrorState error={result.error} onRetry={() => void result.refetch()} />;
-  else if (result.isPending || (sync.data && isImporting(sync.data))) return <RepositorySkeleton name={name} />;
+  else if (result.isPending || (sync.data && isImporting(sync.data))) return <RepositorySkeleton name={name} isWindow={isWindow} />;
   else {
     content = (
       <EmptyState
@@ -49,7 +50,7 @@ export function RepositoryView({ name }: { name: string }) {
   }
   return (
     <>
-      <RepositoryBreadcrumb />
+      {!isWindow && <RepositoryBreadcrumb />}
       <PageTitle>{name}</PageTitle>
       {content}
       <OlderItems />
@@ -57,7 +58,7 @@ export function RepositoryView({ name }: { name: string }) {
   );
 }
 
-function Overview({ overview }: { overview: RepositoryOverview }) {
+function Overview({ overview, isWindow }: { overview: RepositoryOverview; isWindow: boolean }) {
   const { repo, pullRequests, issues } = overview.summary;
   const groups = groupInbox(overview.openPullRequests);
   const finishedCount = pullRequests.merged + pullRequests.closed;
@@ -66,7 +67,7 @@ function Overview({ overview }: { overview: RepositoryOverview }) {
 
   return (
     <>
-      <RepositoryBreadcrumb />
+      {!isWindow && <RepositoryBreadcrumb />}
       <PageTitle
         actions={
           !repo.isUnavailable && (

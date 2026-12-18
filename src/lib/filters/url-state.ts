@@ -49,7 +49,8 @@ export function normalizeSearch(text: string | undefined): string | undefined {
   return [...cleaned].slice(0, MAX_SEARCH_LENGTH).join("").trim() || undefined;
 }
 
-function parseRepo(value: string | undefined): string | undefined {
+/** A name like "owner/repo", or undefined for anything else. */
+export function parseRepo(value: string | undefined): string | undefined {
   const repo = value?.trim();
   return repo && repo.length <= 150 && /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : undefined;
 }

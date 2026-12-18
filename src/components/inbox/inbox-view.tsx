@@ -1,28 +1,40 @@
 "use client";
 
 import { GitPullRequestIcon } from "@primer/octicons-react";
+import { Button } from "@primer/react";
 import { useQuery } from "@tanstack/react-query";
-import { OlderItems } from "@/components/sync/older-items";
+import { useState } from "react";
 import { NoReposChosen } from "@/components/repos/no-repos-chosen";
+import { OlderItems } from "@/components/sync/older-items";
 import { EmptyState, ErrorState } from "@/components/ui/page-states";
 import { apiFetch } from "@/lib/api/client";
-import { groupInbox } from "@/lib/inbox/group";
+import type { InboxGroup } from "@/lib/inbox/classify";
+import { buildRepoWall, filterWall } from "@/lib/inbox/repo-wall";
 import { queryKeys } from "@/lib/query/keys";
 import { isImporting } from "@/lib/sync/auto-sync";
 import { useSyncStatus } from "@/lib/sync/use-sync-status";
 import type { InboxData } from "@/types/domain";
-import { InboxAside } from "./inbox-aside";
-import { GroupSection, InboxLayout } from "./inbox-section";
+import { InboxHeadline } from "./inbox-headline";
 import { InboxSkeleton } from "./inbox-skeleton";
+import { RepoWindow, useRepoWindow } from "./repo-window";
+import { QuietTile, RepoTile } from "./repo-tile";
+import { WallGrid } from "./wall-grid";
 
-const selectInbox = ({ pullRequests, ...aside }: InboxData) => ({ groups: groupInbox(pullRequests), aside });
+const EMPTY_TEXT: Record<InboxGroup, string> = {
+  needs_you: "Nothing needs you right now.",
+  waiting: "You're not waiting on anyone.",
+  draft: "You have no drafts.",
+};
 
+/** The chosen repos as a wall of cards, each with its open PRs. */
 export function InboxView() {
   const sync = useSyncStatus();
+  const repoWindow = useRepoWindow();
+  const [group, setGroup] = useState<InboxGroup | null>(null);
   const inbox = useQuery({
     queryKey: queryKeys.inbox,
     queryFn: ({ signal }) => apiFetch<InboxData>("/api/inbox", { signal }),
-    select: selectInbox,
+    select: buildRepoWall,
   });
 
   // Data already on screen stays there when a background refetch fails.
@@ -31,13 +43,10 @@ export function InboxView() {
     return <InboxSkeleton />;
   }
 
-  const { groups, aside } = inbox.data;
-  const isFilling = sync.data !== undefined && isImporting(sync.data);
-  const hasOpen = groups.needs_you.length + groups.waiting.length + groups.draft.length > 0;
-
-  if (!hasOpen && aside.activeRepos.length === 0) {
+  const { totals, active, quiet } = inbox.data;
+  if (active.length + quiet.length === 0) {
     // Until the sync status is known, "nothing" might only mean "not loaded yet".
-    if (sync.isPending || isFilling) return <InboxSkeleton />;
+    if (sync.isPending || (sync.data && isImporting(sync.data))) return <InboxSkeleton />;
     if (sync.data?.selectedRepos === 0) return <NoReposChosen />;
     return (
       <>
@@ -49,22 +58,40 @@ export function InboxView() {
     );
   }
 
+  const shown = filterWall(active, group);
   return (
     <>
-      <InboxLayout aside={<InboxAside {...aside} />}>
-        <GroupSection
-          group="needs_you"
-          items={groups.needs_you}
-          emptyText={isFilling ? "Nothing so far." : "Nothing needs you right now."}
-        />
-        <GroupSection
-          group="waiting"
-          items={groups.waiting}
-          emptyText={isFilling ? "Nothing so far." : "You're not waiting on anyone."}
-        />
-        {groups.draft.length > 0 && <GroupSection group="draft" items={groups.draft} />}
-      </InboxLayout>
+      <InboxHeadline totals={totals} chosen={group} onChoose={setGroup} />
+      {shown.length > 0 ? (
+        <WallGrid>
+          {shown.map((card) => (
+            <RepoTile key={card.summary.id} card={card} onOpen={repoWindow.open} />
+          ))}
+        </WallGrid>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+          {group ? EMPTY_TEXT[group] : "You have no open pull requests."}
+          {group && (
+            <Button size="small" onClick={() => setGroup(null)}>
+              Show everything
+            </Button>
+          )}
+        </div>
+      )}
+      {!group && quiet.length > 0 && (
+        <section aria-labelledby="quiet-repos" className="mt-8">
+          <h2 id="quiet-repos" className="mb-3 text-sm font-semibold text-fg-muted">
+            No open pull requests
+          </h2>
+          <WallGrid>
+            {quiet.map((summary) => (
+              <QuietTile key={summary.id} summary={summary} onOpen={repoWindow.open} />
+            ))}
+          </WallGrid>
+        </section>
+      )}
       <OlderItems />
+      {repoWindow.name && <RepoWindow key={repoWindow.name} name={repoWindow.name} onClose={repoWindow.close} />}
     </>
   );
 }

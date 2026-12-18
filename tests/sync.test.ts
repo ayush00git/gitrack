@@ -189,7 +189,7 @@ describe("choosing repos", () => {
     await run("manual");
     await saveRepoSelection(db, user.id, [app.id, lib.id]);
     await run("stale");
-    expect((await data().listRecentlyMerged(5)).map(({ number }) => number).sort()).toEqual([2, 3]);
+    expect((await data().listPullRequests({ state: "MERGED", sort: "created-asc", page: 1 })).items.map(({ number }) => number).sort()).toEqual([2, 3]);
   });
 
   it("also fetches repos that are chosen while a sync runs", async () => {

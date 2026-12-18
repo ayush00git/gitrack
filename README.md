@@ -7,9 +7,8 @@ gitrack is read-only: it never changes anything on GitHub. It isn't affiliated w
 ## What it does
 
 - **Choose your repositories:** after signing in you see every public repository where you've opened a pull request or an issue. Tick the ones you want; gitrack loads nothing else. You can change them any time under Repositories.
-- **Inbox:** your open pull requests in three groups (Needs you, Waiting on others, Drafts), each with its reason in plain words. Beside them, what got merged lately and your repositories.
+- **Inbox:** how many open pull requests need you, wait on others or got merged, above a wall of your repositories. Each card lists its open pull requests with the reason in plain words. Click a card for everything in that repository.
 - **Pull requests and Issues:** everything in the chosen repositories, with search, filters and sorting kept in the URL, so you can bookmark a view. More loads as you scroll.
-- **A page per repository:** your open work there, what was merged or closed, and your issues.
 - **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
 - **Sync:** starts with the last 3 months, newest first. **Load 3 more months**, at the end of every list, goes further back. After that it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
 

@@ -1,6 +1,5 @@
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { Suspense } from "react";
-import { PageTitle } from "@/components/ui/page-title";
 import { getUserData } from "@/lib/data";
 import { loadInbox } from "@/lib/inbox/load";
 import { queryKeys } from "@/lib/query/keys";
@@ -11,7 +10,7 @@ import { InboxView } from "./inbox-view";
 export function InboxPage({ userId }: { userId: string }) {
   return (
     <>
-      <PageTitle>Inbox</PageTitle>
+      <h1 className="sr-only">Inbox</h1>
       <Suspense fallback={<InboxSkeleton />}>
         <PrefetchedInbox userId={userId} />
       </Suspense>
