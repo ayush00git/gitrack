@@ -8,14 +8,16 @@ import type { CardData } from "./types";
 const project = (name: string, merged: number, title = "Fix it") => ({
   name,
   merged,
-  latest: { number: 7, title, url: `https://github.com/${name}/pull/7` },
+  title,
 });
 const card = (...projects: ReturnType<typeof project>[]): CardData => ({
   login: "ann",
-  projects: [...projects].sort((a, b) => b.merged - a.merged),
-  recent: projects.slice(0, MERGES),
+  projects: projects.map(({ name, merged }) => ({ name, merged })).sort((a, b) => b.merged - a.merged),
+  recent: projects
+    .slice(0, MERGES)
+    .map(({ name, title }) => ({ project: name, number: 7, title, url: `https://github.com/${name}/pull/7` })),
 });
-const litWindows = (svg: string) => svg.match(/class="w"/g)?.length ?? 0;
+const litWindows = (svg: string) => svg.match(/class="w/g)?.length ?? 0;
 const draw = (file: string, data: CardData) => drawCardFile(file, data)!;
 
 describe("skyline", () => {
@@ -30,6 +32,21 @@ describe("skyline", () => {
     // GitHub shows images of up to 5 MB.
     expect(svg.length).toBeLessThan(800_000);
     expect(svg).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("says how many were merged into the biggest projects", () => {
+    const labels = (data: CardData) => (draw("skyline-dark.svg", data).match(/<g transform="translate\(/g) ?? []).length;
+    // A name and a count for each of the two.
+    expect(labels(card(project("a/big", 44), project("b/mid", 17)))).toBe(labels(card()) + 4);
+  });
+
+  it("keeps the label of a very busy project clear of the caption", () => {
+    for (const theme of ["dark", "light"]) {
+      const many = Array.from({ length: 60 }, (_, index) => project(`org/repo-${index}`, Math.round(2_400 / (index + 1))));
+      const svg = draw(`skyline-${theme}.svg`, card(...many));
+      // Headline and caption, then four labels of two lines each.
+      expect(svg.match(/<g transform="translate\([\d.]+ [\d.]+\) scale\(0\.01[35]\)"/g)).toHaveLength(8);
+    }
   });
 
   it("looks the same every time", () => {
@@ -58,7 +75,7 @@ describe("rows", () => {
 });
 
 it("knows no other files", () => {
-  for (const file of ["", "skyline.svg", "merge-0-dark.svg", "merge-5-dark.svg", "skyline-blue.svg", "../skyline-dark.svg"]) {
+  for (const file of ["", "skyline.svg", "merge-0-dark.svg", "merge-6-dark.svg", "skyline-blue.svg", "../skyline-dark.svg"]) {
     expect(drawCardFile(file, card())).toBeNull();
   }
 });
@@ -72,7 +89,7 @@ it("shortens text to fit, without splitting characters", () => {
 
 it("gives every link in the snippet its own image for both themes", () => {
   const snippet = cardSnippet("https://gitrack.test", "ann");
-  expect(snippet.match(/<a href="https:\/\/gitrack\.test\/card\/ann\/open\/[1-4]">/g)).toHaveLength(MERGES);
+  expect(snippet.match(/<a href="https:\/\/gitrack\.test\/card\/ann\/open\/[1-5]">/g)).toHaveLength(MERGES);
   expect(snippet.match(/-dark\.svg/g)).toHaveLength(MERGES + 2);
   expect(snippet.match(/-light\.svg/g)).toHaveLength(MERGES + 2);
 });

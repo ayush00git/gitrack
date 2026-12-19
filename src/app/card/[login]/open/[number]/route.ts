@@ -9,7 +9,7 @@ export async function GET(request: Request, { params }: RouteContext<"/card/[log
   const owner = await findCardOwner(db, login);
   const position = /^[1-9]$/.test(number) && Number(number) <= MERGES ? Number(number) : null;
   const merge = owner && position ? (await loadCard(db, owner)).recent[position - 1] : undefined;
-  const url = merge?.latest.url;
+  const url = merge?.url;
   // Only ever to GitHub, so that nobody can make these links lead somewhere else.
   const target = url?.startsWith("https://github.com/") ? url : new URL("/", process.env.AUTH_URL ?? request.url).href;
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "public, max-age=0, s-maxage=300" } });

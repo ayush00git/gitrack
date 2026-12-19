@@ -1,6 +1,7 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { HISTORY_MONTHS } from "./constants";
+import { MERGES } from "@/lib/card/snippet";
 import {
   addProgress,
   enterPhase,
@@ -367,15 +368,16 @@ async function discoverRepos(context: SyncContext, login: string) {
       openIssues: 0,
       closedIssues: 0,
       lastContributionAt: updatedAt,
+      recentMerges: [],
     };
     if (kind === "issue") row[node.state === "OPEN" ? "openIssues" : "closedIssues"]++;
     else row[node.state === "OPEN" ? "openPulls" : node.state === "MERGED" ? "mergedPulls" : "closedPulls"]++;
-    const mergedAt = node.mergedAt ? new Date(node.mergedAt) : null;
-    if (mergedAt && (!row.lastMergedAt || mergedAt > row.lastMergedAt)) {
-      row.lastMergedAt = mergedAt;
-      row.lastMergedNumber = node.number;
-      row.lastMergedTitle = node.title;
-      row.lastMergedUrl = node.url;
+    const { mergedAt, number, title, url } = node;
+    if (mergedAt && number !== undefined && title !== undefined && url !== undefined) {
+      row.recentMerges = [...row.recentMerges, { number, title, url, mergedAt }]
+        // GitHub's dates all have the same form, so they sort as text.
+        .sort((a, b) => b.mergedAt.localeCompare(a.mergedAt))
+        .slice(0, MERGES);
     }
     if (!row.lastContributionAt || updatedAt > row.lastContributionAt) row.lastContributionAt = updatedAt;
     found.set(node.repository.id, row);

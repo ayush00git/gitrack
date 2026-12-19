@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Account" };
 const STORED = [
   "Your GitHub profile: account number, username, name and picture address.",
   "Your pull requests and issues in public repositories: title, link, dates, status, reviews, checks and linked items.",
-  "The public repositories you opened something in: name, counts, your latest merged pull request, and whether you chose them.",
+  "The public repositories you opened something in: name, counts, your latest merged pull requests, and whether you chose them.",
   "Your profile card settings. The card is public only while you have it switched on.",
   "Who last commented on or reviewed your open pull requests, and when. Not what they wrote.",
   "Your GitHub access token, encrypted. It can read your profile and public data, and can't change anything on GitHub.",

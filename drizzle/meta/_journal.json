@@ -36,6 +36,20 @@
       "when": 1797667033557,
       "tag": "0004_profile_card",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797668778220,
+      "tag": "0005_drop_last_merged",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797668778746,
+      "tag": "0006_recent_merges",
+      "breakpoints": true
     }
   ]
 }

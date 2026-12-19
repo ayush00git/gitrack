@@ -1,5 +1,5 @@
 import { type CardTheme, Drawing, measure, PALETTES, round, shorten, WIDTH } from "./drawing";
-import { type CardData, projectName } from "./types";
+import { type CardData, type CardMerge, projectName } from "./types";
 
 const ROW_HEIGHT = 40;
 
@@ -10,22 +10,22 @@ export function plainTitle(title: string): string {
 }
 
 /** One merged PR. A separate image for each, because GitHub gives an image only one link. */
-export function drawMerge(merge: CardData["recent"][number], index: number, theme: CardTheme): string {
+export function drawMerge(merge: CardMerge, index: number, theme: CardTheme): string {
   const drawing = new Drawing();
   const { ink, soft, accents } = PALETTES[theme];
   const color = accents[index % accents.length]!;
-  const number = `#${merge.latest.number}`;
-  const project = shorten(projectName(merge.name), 260, 16);
+  const number = `#${merge.number}`;
+  const project = shorten(projectName(merge.project), 260, 16);
   const projectX = 34 + measure(number, 16) + 12;
   const titleX = projectX + measure(project, 16) + 16;
-  const title = shorten(plainTitle(merge.latest.title), WIDTH - titleX - 34, 15, "medium");
+  const title = shorten(plainTitle(merge.title), WIDTH - titleX - 34, 15, "medium");
   const body =
     `<circle cx="10" cy="20" r="10" fill="${color}" opacity=".2"/><circle cx="10" cy="20" r="5" fill="${color}"/>` +
     drawing.text(number, 34, 26, { size: 16, fill: color }) +
     drawing.text(project, projectX, 26, { size: 16, fill: ink }) +
     drawing.text(title, titleX, 26, { size: 15, fill: soft, weight: "medium" }) +
     `<path d="M${WIDTH - 14} 14h8v8M${WIDTH - 6} 14l-11 11" fill="none" stroke="${soft}" stroke-width="1.8" stroke-linecap="round"/>`;
-  return drawing.svg({ height: ROW_HEIGHT, label: `${projectName(merge.name)} ${number}: ${merge.latest.title}`, body });
+  return drawing.svg({ height: ROW_HEIGHT, label: `${projectName(merge.project)} ${number}: ${merge.title}`, body });
 }
 
 /** For a person with fewer merged PRs than rows: takes up no room. */

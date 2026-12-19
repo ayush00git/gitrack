@@ -125,16 +125,19 @@ describe("what a card shows", () => {
     expect(await shown(ann)).toHaveLength(2);
   });
 
-  it("links to the latest PR of each project, newest first", async () => {
+  it("links to the latest merged PRs, also several of one project", async () => {
     await save({});
     expect(await target(ann.login, "1")).toBe("https://github.com/acme/lib/pull/4");
     expect(await target(ann.login, "2")).toBe("https://github.com/acme/app/pull/2");
-    for (const number of ["3", "0", "9", "x", "1.5"]) expect(await target(ann.login, number)).not.toContain("github.com");
+    expect(await target(ann.login, "3")).toBe("https://github.com/acme/app/pull/1");
+    const settings = (await (await getSettings()).json()) as CardSettings;
+    expect(settings.links.map((url) => url.split("/pull/")[1])).toEqual(["4", "2", "1"]);
+    for (const number of ["4", "0", "9", "x", "1.5"]) expect(await target(ann.login, number)).not.toContain("github.com");
   });
 
   it("never links outside GitHub", async () => {
     await save({});
-    await db.update(repos).set({ lastMergedUrl: "https://github.com.evil.test/x" }).where(eq(repos.userId, ann.id));
+    await db.update(repos).set({ recentMerges: [{ number: 1, title: "x", url: "https://github.com.evil.test/x", mergedAt: day(30) }] }).where(eq(repos.userId, ann.id));
     expect(await target(ann.login, "1")).not.toContain("evil");
   });
 });

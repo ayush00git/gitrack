@@ -1,29 +1,41 @@
 import { type CardTheme, createRandom, Drawing, measure, PALETTES, round, WIDTH } from "./drawing";
 import { type CardData, type CardProject, projectName } from "./types";
 
-const HEIGHT = 420;
-const GROUND = 350;
-/** No roof above this, to keep the headline and the plane clear. */
-const HIGHEST_ROOF = 150;
+const HEIGHT = 440;
+const GROUND = 366;
+/** No spire reaches above this, to leave room for its label. */
+const SKY = 92;
 const MAX_BUILDINGS = 26;
-const MAX_LIT = 150;
+/** Fewer look like a village, so dark buildings fill up the rest. */
+const MIN_BUILDINGS = 18;
+const MAX_LIT = 100;
 const LABELS = 4;
+
+const WINDOW_PITCH = 10;
+const FLOOR = 13;
+const MARGIN = 9;
+const GAP = 1.5;
 
 const SCENES = {
   dark: {
-    wall: ["#1d2538", "#151c2b"], edge: "#3a4663", off: "#232c42", distant: "#141b29", haze: "#6a56c8", hazeOpacity: 0.34,
+    page: "#0d1117", wall: ["#171e2f", "#222b44"], box: "#202943", edge: "#56658c", ground: "#4a5880", off: "#27314a",
+    far: ["#121826", "#151c2c"], haze: ["#5a4bb0", "#7a63d8", 0.34], foot: 0.55,
     lit: ["#ffc53d", "#b3a4ff", "#6fdda6"], beacon: "#ff8f70", caption: "lit",
   },
   light: {
-    wall: ["#e9e6f5", "#dedaf0"], edge: "#bdb5dc", off: "#f7f6fc", distant: "#f1eff9", haze: "#cfe6ff", hazeOpacity: 0.7,
+    page: "#ffffff", wall: ["#ece9f7", "#ddd8ef"], box: "#d5cfeb", edge: "#a99fd0", ground: "#b5acd8", off: "#faf9fe",
+    far: ["#f3f1fa", "#ebe7f6"], haze: ["#d5e9ff", "#c3defc", 0.6], foot: 0.35,
     lit: ["#e08a00", "#6a52d9", "#1f9d63"], beacon: "#e8623d", caption: "coloured",
   },
 } as const;
 
+type Crown = "spire" | "slant" | "mast" | "step" | "fin" | "flat";
+
 interface Building {
   project: CardProject | null;
-  columns: number;
-  rows: number;
+  /** From the top down: windows per floor, and floors. */
+  tiers: [columns: number, floors: number][];
+  crown: Crown;
   lit: number;
   color: string;
 }
@@ -37,128 +49,181 @@ interface Box {
 
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-function sizeOf(lit: number, random: () => number): { columns: number; rows: number } {
-  if (lit >= 90) return { columns: 10, rows: 17 };
-  if (lit >= 30) return { columns: lit > 60 ? 8 : 6, rows: 14 };
-  if (lit >= 10) return { columns: 5, rows: lit > 20 ? 11 : 10 };
-  if (lit >= 5) return { columns: 4, rows: 9 };
-  if (lit >= 3) return { columns: 4, rows: 7 };
-  if (lit >= 2) return { columns: 3, rows: 4 + Math.floor(random() * 3) };
-  return { columns: 2, rows: 2 + Math.floor(random() * 4) };
+const SMALL_CROWNS: Crown[] = ["step", "mast", "flat", "fin", "slant", "flat", "step", "mast", "flat"];
+const SMALL_FLOORS = [3, 6, 4, 8, 2, 5, 7];
+
+/** The more was merged, the grander the building. `index` varies those of the same size. */
+function design(lit: number, index: number): Pick<Building, "tiers" | "crown"> {
+  if (lit >= 60) return { tiers: [[4, 3], [6, 5], [9, 10]], crown: "spire" };
+  if (lit >= 30) return { tiers: [[3, 3], [5, 4], [7, 8]], crown: "spire" };
+  if (lit >= 10) return { tiers: [[5, lit >= 20 ? 12 : 11]], crown: index % 2 ? "slant" : "fin" };
+  if (lit >= 5) return { tiers: [[2, 2], [4, 8]], crown: "mast" };
+  if (lit >= 3) return { tiers: [[4, 8]], crown: "fin" };
+  if (lit >= 2) return { tiers: [[3, 5 + (index % 4)]], crown: (["step", "mast", "slant", "flat"] as const)[index % 4]! };
+  return {
+    tiers: [[index % 3 === 0 ? 3 : 2, SMALL_FLOORS[index % SMALL_FLOORS.length]!]],
+    crown: SMALL_CROWNS[index % SMALL_CROWNS.length]!,
+  };
 }
 
-/** The tallest stand apart from each other, with the small ones in between, and dark ones where there are few. */
-function planCity(projects: CardProject[], unit: number, lit: readonly string[], random: () => number): Building[] {
+/** The biggest stand apart from each other, with the rest mixed in between. */
+function planCity(projects: CardProject[], unit: number, colors: readonly string[], random: () => number): Building[] {
   const buildings = projects.slice(0, MAX_BUILDINGS).map((project, index): Building => {
-    const windows = Math.max(1, Math.round(project.merged / unit));
-    const size = sizeOf(windows, random);
+    const lit = Math.max(1, Math.round(project.merged / unit));
     // The biggest project stands out even when it is small itself.
-    if (index === 0) size.rows = Math.max(size.rows, 9);
-    return { project, ...size, lit: windows, color: lit[index % lit.length]! };
+    const shape = index === 0 && lit < 5 ? design(5, index) : design(lit, index);
+    return { project, ...shape, lit, color: colors[index % colors.length]! };
   });
   const city = buildings.slice(LABELS);
-  while (city.length < 14 - Math.min(LABELS, buildings.length)) {
-    city.push({ project: null, columns: 2 + Math.floor(random() * 2), rows: 2 + Math.floor(random() * 5), lit: 0, color: "" });
+  for (let index = buildings.length; index < MIN_BUILDINGS; index++) {
+    city.push({ project: null, ...design(1, index), lit: 0, color: "" });
   }
   for (let index = city.length - 1; index > 0; index--) {
     const other = Math.floor(random() * (index + 1));
     [city[index], city[other]] = [city[other]!, city[index]!];
   }
-  [0.42, 0.72, 0.16, 0.93].forEach((place, index) => {
+  // The caption is longer when a window stands for several PRs, so the tallest moves aside.
+  [unit > 1 ? 0.52 : 0.44, unit > 1 ? 0.8 : 0.75, 0.2, 0.92].forEach((place, index) => {
     const building = buildings[index];
     if (building) city.splice(Math.round(place * city.length), 0, building);
   });
   return city;
 }
 
-function drawSky(theme: CardTheme, random: () => number): string {
-  let sky = "";
-  if (theme === "dark") {
-    for (let index = 0; index < 70; index++) {
-      const twinkle = index % 5 === 0 ? ` class="b" style="animation-delay:${round(random() * 3)}s"` : "";
-      sky += `<circle${twinkle} cx="${round(random() * WIDTH)}" cy="${round(random() * 190)}" r="${round(0.5 + random() * 1.1)}" fill="#c9d3e6" opacity="${round(0.25 + random() * 0.6)}"/>`;
+const rect = (x: number, y: number, width: number, height: number, fill: string, more = "") =>
+  `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" fill="${fill}"${more}/>`;
+const shape = (points: [x: number, y: number][], fill: string) =>
+  `<path d="M${points.map(([x, y]) => `${round(x)} ${round(y)}`).join("L")}Z" fill="${fill}"/>`;
+
+/** What sits on the roof, and how high it reaches above it. */
+function drawCrown(crown: Crown, center: number, roof: number, width: number, scene: (typeof SCENES)[CardTheme], isBig: boolean) {
+  const line = (path: string) => `<path d="${path}" stroke="${scene.edge}" stroke-width="1"/>`;
+  const beacon = (y: number) =>
+    isBig ? `<circle class="b" cx="${round(center)}" cy="${round(y)}" r="1.8" fill="${scene.beacon}"/>` : "";
+  const at = (share: number) => center + width * share;
+  switch (crown) {
+    case "spire":
+      return {
+        height: 50,
+        svg:
+          shape([[at(-0.3), roof], [at(-0.16), roof - 13], [at(0.16), roof - 13], [at(0.3), roof]], "url(#wall)") +
+          shape([[center - 1.6, roof - 13], [center, roof - 50], [center + 1.6, roof - 13]], scene.edge) +
+          beacon(roof - 50),
+      };
+    case "slant": {
+      const height = Math.min(22, width * 0.42);
+      return {
+        height,
+        svg:
+          shape([[at(-0.5), roof + 0.5], [at(0.5), roof - height], [at(0.5), roof + 0.5]], "url(#wall)") +
+          line(`M${round(at(-0.5))} ${round(roof)}L${round(at(0.5))} ${round(roof - height)}`),
+      };
     }
-    return `${sky}<circle cx="740" cy="84" r="84" fill="url(#glow)"/><circle cx="740" cy="84" r="27" fill="#ffe2a0" mask="url(#crescent)"/>`;
+    case "mast":
+      return {
+        height: 22,
+        svg: rect(at(-0.18), roof - 5, width * 0.36, 5, scene.box) + line(`M${round(center)} ${round(roof - 5)}v-17`) + beacon(roof - 22),
+      };
+    case "step":
+      return {
+        height: 9,
+        svg: rect(at(-0.34), roof - 5, width * 0.68, 5.5, "url(#wall)") + rect(at(-0.18), roof - 9, width * 0.36, 4.5, scene.box),
+      };
+    case "fin":
+      return { height: 16, svg: rect(at(0.18), roof - 16, width * 0.14, 16.5, "url(#wall)") + rect(at(0.32), roof - 16, 1, 16, scene.edge) };
+    case "flat":
+      return { height: 0, svg: "" };
   }
-  const cloud = (x: number, y: number, scale: number) =>
-    `<g transform="translate(${x} ${y}) scale(${scale})" fill="#e8eef7"><circle cx="20" cy="20" r="14"/><circle cx="40" cy="13" r="18"/><circle cx="62" cy="20" r="14"/><rect x="8" y="18" width="66" height="16" rx="8"/></g>`;
-  return `<circle cx="740" cy="84" r="84" fill="url(#glow)"/><circle cx="740" cy="84" r="27" fill="#ffc53d"/>${cloud(640, 92, 0.9)}${cloud(560, 118, 0.6)}${cloud(40, 126, 0.75)}`;
 }
 
-/** A plane that tows the latest merged PR across the sky. */
-function drawPlane(drawing: Drawing, theme: CardTheme, text: string): string {
-  const [paper, ink] = theme === "dark" ? ["#f0f3f6", "#17141f"] : ["#17141f", "#ffffff"];
-  const width = round(measure(text, 14) + 24);
-  return `<g class="plane"><path d="M0 0h16" stroke="#7d8799"/><rect x="16" y="-13" width="${width}" height="26" rx="4" fill="${paper}"/>${drawing.text(text, 28, 5, { size: 14, fill: ink })}<g transform="translate(-34 0)"><path d="M0 0c4-5 12-6 22-6l8-8h5l-3 9 2 5-2 4H12C5 4 1 3 0 0z" fill="#ff8f70"/><path d="M12 0l10 9h5l-5-9z" fill="#c8553a"/></g></g>`;
+function drawDistance(random: () => number, lowest: number, highest: number, fill: string): string {
+  let buildings = "";
+  for (let x = -8; x < WIDTH; ) {
+    const width = 22 + random() * 34;
+    const height = lowest + random() * (highest - lowest);
+    const y = GROUND - height;
+    buildings += rect(x, y, width, height, fill);
+    if (random() < 0.3) buildings += rect(x + width * 0.3, y - 10, width * 0.4, 10, fill);
+    x += width + random() * 4;
+  }
+  return buildings;
+}
+
+function drawSky(theme: CardTheme, random: () => number): string {
+  if (theme === "light") {
+    const cloud = (x: number, y: number, scale: number) =>
+      `<g transform="translate(${x} ${y}) scale(${scale})" fill="#e8eff9"><circle cx="20" cy="20" r="14"/><circle cx="40" cy="13" r="18"/><circle cx="62" cy="20" r="14"/><rect x="8" y="18" width="66" height="16" rx="8"/></g>`;
+    return `<circle cx="750" cy="80" r="78" fill="url(#glow)"/><circle cx="750" cy="80" r="25" fill="#ffc53d"/>${cloud(664, 88, 0.8)}${cloud(520, 44, 0.55)}`;
+  }
+  let stars = "";
+  for (let index = 0; index < 85; index++) {
+    const twinkle = index % 6 === 0 ? ` class="b" style="animation-delay:${round(random() * 3)}s"` : "";
+    stars += `<circle${twinkle} cx="${round(random() * WIDTH)}" cy="${round(random() ** 1.4 * 230)}" r="${round(0.4 + random() * 0.9)}" fill="#c9d3e6" opacity="${round(0.2 + random() * 0.6)}"/>`;
+  }
+  return `${stars}<circle cx="750" cy="80" r="78" fill="url(#glow)"/><circle cx="750" cy="80" r="25" fill="#ffe7b0" mask="url(#crescent)"/>`;
 }
 
 /** Each project is a building, and each lit window one of its merged PRs. */
-export function drawSkyline({ login, projects, recent }: CardData, theme: CardTheme): string {
+export function drawSkyline({ login, projects }: CardData, theme: CardTheme): string {
   const drawing = new Drawing();
-  const random = createRandom(7);
+  const random = createRandom(23);
   const scene = SCENES[theme];
-  const { ink, soft } = PALETTES[theme];
+  const { ink, soft, accents } = PALETTES[theme];
   const merged = projects.reduce((total, project) => total + project.merged, 0);
   // In a very busy project, one window has to stand for several PRs.
   const unit = Math.ceil((projects[0]?.merged ?? 1) / MAX_LIT);
 
   const city = planCity(projects, unit, scene.lit, random);
-  const pitch = WIDTH / city.reduce((total, { columns }) => total + columns + 1.35, 0);
-  const tallest = Math.max(...city.map(({ rows }) => rows));
-  const floor = Math.min(pitch * 1.38, (GROUND - HIGHEST_ROOF) / (tallest + 1.2));
+  const widthOf = ({ tiers }: Building) => Math.max(...tiers.map(([columns]) => columns)) * WINDOW_PITCH + MARGIN;
+  const scale = (WIDTH - GAP * city.length) / city.reduce((total, building) => total + widthOf(building), 0);
+  const floorsOf = ({ tiers }: Building) => tiers.reduce((total, [, floors]) => total + floors, 0);
+  const floor = Math.min(FLOOR, (GROUND - SKY - 84) / Math.max(...city.map(floorsOf)));
+  const pitch = WINDOW_PITCH * scale;
 
-  let distant = "";
-  for (let x = -10; x < WIDTH; ) {
-    const width = 26 + random() * 44;
-    const height = 60 + random() * 120;
-    distant += `<rect x="${round(x)}" y="${round(GROUND - height)}" width="${round(width)}" height="${round(height)}" fill="${scene.distant}"/>`;
-    x += width + random() * 6;
-  }
-
-  let buildings = "";
+  let walls = "";
+  let windows = "";
+  let glow = "";
   let left = 0;
   let order = 0;
-  const boxes: (Box & { building: Building })[] = [];
+  const boxes: (Box & { building: Building; roof: number })[] = [];
   for (const building of city) {
-    const { columns, rows, color } = building;
-    const width = (columns + 1.35) * pitch - 2;
-    const height = rows * floor + pitch * 1.5;
-    const top = GROUND - height;
-    boxes.push({ building, left, right: left + width, top, bottom: GROUND });
-    buildings += `<rect x="${round(left)}" y="${round(top)}" width="${round(width)}" height="${round(height)}" rx="3" fill="url(#wall)"/><rect x="${round(left)}" y="${round(top)}" width="${round(width)}" height="1.5" fill="${scene.edge}"/>`;
-
-    const windows = columns * rows;
+    const { tiers, crown, project, color } = building;
+    const width = widthOf(building) * scale;
+    const center = left + width / 2;
+    const heights = tiers.map(([, floors], index) => floors * floor + (index === tiers.length - 1 ? 16 : 9));
+    const total = tiers.reduce((sum, [columns, floors]) => sum + columns * floors, 0);
     const lit = new Set<number>();
-    while (lit.size < Math.min(building.lit, windows)) lit.add(Math.floor(random() * windows));
-    for (let index = 0; index < windows; index++) {
-      const isLit = lit.has(index);
-      const x = round(left + pitch * 0.68 + (index % columns) * pitch);
-      const y = round(top + pitch * 0.8 + Math.floor(index / columns) * floor);
-      const animation = isLit ? ` class="w" style="animation-delay:${round(Math.min(order++, 120) * 0.2) / 10}s"` : "";
-      buildings += `<rect${animation} x="${x}" y="${y}" width="${round(pitch * 0.62)}" height="${round(floor * 0.62)}" rx="1.2" fill="${isLit ? color : scene.off}"/>`;
-    }
-    left += width + 2;
-  }
+    while (lit.size < Math.min(building.lit, total)) lit.add(Math.floor(random() * total));
 
-  // Names for the biggest, where there is room above the roof.
-  let labels = "";
-  const taken: Box[] = [];
-  const biggest = boxes.filter(({ building }) => building.project).sort((a, b) => b.building.lit - a.building.lit);
-  for (const { building, left: wallLeft, right: wallRight, top } of biggest.slice(0, LABELS)) {
-    const { name, latest } = building.project!;
-    const title = projectName(name);
-    const width = measure(title, 15);
-    const roof = (wallLeft + wallRight) / 2;
-    const center = Math.min(WIDTH - width / 2, Math.max(width / 2, roof));
-    const box = { left: center - width / 2 - 6, right: center + width / 2 + 6, top: top - 56, bottom: top - 4 };
-    if (width > 260 || [...taken, ...boxes].some((other) => overlaps(box, other))) continue;
-    taken.push(box);
-    labels += `<rect x="${round(roof - 0.75)}" y="${round(top - 18)}" width="1.5" height="18" fill="${scene.edge}"/><circle class="b" cx="${round(roof)}" cy="${round(top - 18)}" r="2.4" fill="${scene.beacon}"/>`;
-    labels += drawing.text(title, center, top - (latest ? 42 : 26), { size: 15, fill: ink, align: "middle" });
-    if (latest) {
-      const accent = PALETTES[theme].accents[scene.lit.indexOf(building.color as never)] ?? ink;
-      labels += drawing.text(`#${latest.number}`, center, top - 26, { size: 13, fill: accent, align: "middle" });
-    }
+    let top = GROUND - heights.reduce((sum, height) => sum + height, 0);
+    const roof = top;
+    const topWidth = (tiers[0]![0] * WINDOW_PITCH + MARGIN) * scale;
+    const onRoof = drawCrown(crown, center, roof, topWidth, scene, (project?.merged ?? 0) > 2);
+    walls += onRoof.svg;
+    let index = 0;
+    tiers.forEach(([columns, floors], tier) => {
+      const tierWidth = (columns * WINDOW_PITCH + MARGIN) * scale;
+      const tierLeft = center - tierWidth / 2;
+      const height = tier === tiers.length - 1 ? GROUND - top : heights[tier]!;
+      walls += rect(tierLeft, top, tierWidth, height, "url(#wall)");
+      // Moonlight, or the sun, on the edges that face it.
+      walls += rect(tierLeft + tierWidth - 1, top, 1, height, scene.edge, ' opacity=".75"');
+      walls += rect(tierLeft, top, tierWidth, 1, scene.edge, ' opacity=".8"');
+      for (let cell = 0; cell < columns * floors; cell++) {
+        const x = tierLeft + (MARGIN / 2) * scale + (cell % columns) * pitch + pitch * 0.18;
+        const y = top + 7 + Math.floor(cell / columns) * floor;
+        const isLit = lit.has(index++);
+        const size = [pitch * 0.62, floor * 0.58] as const;
+        if (isLit) {
+          const delay = round(Math.min(order++, 120) * 0.18) / 10;
+          windows += rect(x, y, ...size, color, ` rx=".8" class="w${random() < 0.12 ? " t" : ""}" style="animation-delay:${delay}s"`);
+          glow += rect(x, y, ...size, color);
+        } else windows += rect(x, y, ...size, scene.off, ' rx=".8"');
+      }
+      top += heights[tier]!;
+    });
+    boxes.push({ building, roof: roof - onRoof.height, left, right: left + width, top: roof - onRoof.height, bottom: GROUND });
+    left += width + GAP;
   }
 
   const caption =
@@ -167,37 +232,57 @@ export function drawSkyline({ login, projects, recent }: CardData, theme: CardTh
       : merged === 1
         ? `The ${scene.caption} window is the first of many`
         : `Every ${scene.caption} window is ${unit === 1 ? "one" : `about ${unit}`} of them`;
-  const newest = recent[0];
-  const banner = newest && [newest.name, projectName(newest.name)].map((name) => `${name} #${newest.latest.number}`);
-  // It has to fit between the caption and the moon.
-  const fitting = banner?.find((text) => measure(text, 14) < 230);
-  const plane = fitting ? drawPlane(drawing, theme, fitting) : "";
+
+  // Names and counts for the biggest, where there is room above the roof.
+  let labels = "";
+  const taken: Box[] = [{ left: 0, right: measure(caption, 16, "medium") + 8, top: 0, bottom: 72 }];
+  const biggest = boxes.filter(({ building }) => building.project).sort((a, b) => b.building.lit - a.building.lit);
+  for (const { building, roof, left: wallLeft, right: wallRight } of biggest.slice(0, LABELS)) {
+    const { name, merged: count } = building.project!;
+    const title = projectName(name);
+    const width = Math.max(measure(title, 15), 70);
+    const center = Math.min(WIDTH - width / 2, Math.max(width / 2, (wallLeft + wallRight) / 2));
+    const box = { left: center - width / 2 - 4, right: center + width / 2 + 4, top: roof - 42, bottom: roof - 4 };
+    if (width > 260 || [...taken, ...boxes].some((other) => overlaps(box, other))) continue;
+    taken.push(box);
+    const accent = accents[(scene.lit as readonly string[]).indexOf(building.color)] ?? ink;
+    labels += drawing.text(title, center, roof - 26, { size: 15, fill: ink, align: "middle" });
+    labels += drawing.text(`${count.toLocaleString("en")} merged`, center, roof - 8, { size: 13, fill: accent, weight: "medium", align: "middle" });
+  }
+
+  let ripples = "";
+  for (let y = GROUND + 6, step = 0; y < HEIGHT; y += 4 + step * 0.5, step++) {
+    ripples += rect(0, y, WIDTH, 1 + step * 0.12, scene.page, ' opacity=".65"');
+  }
   const body =
     drawSky(theme, random) +
     drawing.text(`${merged.toLocaleString("en")} merged`, 0, 40, { size: 40, fill: ink }) +
     drawing.text(caption, 0, 66, { size: 16, fill: soft, weight: "medium" }) +
-    plane +
-    `<g mask="url(#sides)"><rect y="150" width="${WIDTH}" height="${GROUND - 150}" fill="url(#haze)"/>${distant}<g id="city">${buildings}</g><rect y="${GROUND}" width="${WIDTH}" height="1.5" fill="${scene.edge}"/><g mask="url(#water)"><use href="#city" transform="translate(0 ${2 * GROUND}) scale(1 -1)"/></g></g>` +
-    labels;
+    `<g mask="url(#sides)">${rect(0, 130, WIDTH, GROUND - 130, "url(#haze)")}${drawDistance(random, 90, 200, scene.far[0])}${drawDistance(random, 50, 140, scene.far[1])}` +
+    `<g id="city">${walls}${windows}</g>${rect(0, GROUND - 70, WIDTH, 70, "url(#foot)")}` +
+    (theme === "dark" ? `<g class="g" filter="url(#blur)" opacity=".5">${glow}</g>` : "") +
+    `${rect(0, GROUND, WIDTH, 1.2, scene.ground)}<g mask="url(#water)"><use href="#city" transform="translate(0 ${2 * GROUND}) scale(1 -1)"/></g>${ripples}</g>${labels}`;
 
-  const fade = (id: string, direction: string, stops: string) => `<linearGradient id="${id}" ${direction}>${stops}</linearGradient>`;
-  const stop = (offset: number, color: string, opacity = 1) => `<stop offset="${offset}" stop-color="${color}" stop-opacity="${opacity}"/>`;
-  const down = 'x2="0" y2="1"';
+  const gradient = (id: string, isVertical: boolean, stops: [offset: number, color: string, opacity?: number][]) =>
+    `<linearGradient id="${id}"${isVertical ? ' x2="0" y2="1"' : ""}>${stops
+      .map(([offset, color, opacity = 1]) => `<stop offset="${offset}" stop-color="${color}" stop-opacity="${opacity}"/>`)
+      .join("")}</linearGradient>`;
   const defs =
-    fade("wall", down, stop(0, scene.wall[0]) + stop(1, scene.wall[1])) +
-    fade("haze", down, stop(0, scene.haze, 0) + stop(1, scene.haze, scene.hazeOpacity)) +
-    fade("depth", down, stop(0, "#fff", 0.34) + stop(1, "#fff", 0)) +
-    fade("edges", "", stop(0, "#000") + stop(0.05, "#fff") + stop(0.95, "#fff") + stop(1, "#000")) +
-    `<radialGradient id="glow">${stop(0, "#ffc53d", theme === "dark" ? 0.22 : 0.3)}${stop(1, "#ffc53d", 0)}</radialGradient>` +
-    `<mask id="water"><rect y="${GROUND}" width="${WIDTH}" height="${HEIGHT - GROUND}" fill="url(#depth)"/></mask>` +
+    gradient("wall", false, [[0, scene.wall[0]], [1, scene.wall[1]]]) +
+    gradient("haze", true, [[0, scene.haze[0], 0], [1, scene.haze[1], scene.haze[2]]]) +
+    gradient("foot", true, [[0, scene.page, 0], [1, scene.page, scene.foot]]) +
+    gradient("edges", false, [[0, "#000"], [0.05, "#fff"], [0.95, "#fff"], [1, "#000"]]) +
+    gradient("depth", true, [[0, "#fff", 0.5], [1, "#fff", 0]]) +
+    `<radialGradient id="glow"><stop stop-color="#ffc53d" stop-opacity=".24"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></radialGradient>` +
     `<mask id="sides"><rect width="${WIDTH}" height="${HEIGHT}" fill="url(#edges)"/></mask>` +
-    `<mask id="crescent"><rect width="${WIDTH}" height="200" fill="#fff"/><circle cx="752" cy="77" r="24" fill="#000"/></mask>`;
-  // The plane is in view when the animation starts, for viewers that show only the first frame.
+    `<mask id="water"><rect y="${GROUND}" width="${WIDTH}" height="${HEIGHT - GROUND}" fill="url(#depth)"/></mask>` +
+    `<mask id="crescent"><rect width="${WIDTH}" height="200" fill="#fff"/><circle cx="762" cy="73" r="22"/></mask>` +
+    `<filter id="blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3.2"/></filter>`;
   const css =
-    `.w{animation:on .5s backwards}@keyframes on{from{fill:${scene.off}}}` +
-    ".b{animation:blink 2.6s infinite}@keyframes blink{50%{opacity:.2}}" +
-    ".plane{transform:translate(432px,62px);animation:fly 70s linear infinite}" +
-    "@keyframes fly{from{transform:translate(432px,62px)}60%{transform:translate(-360px,48px)}60.01%{transform:translate(900px,72px)}to{transform:translate(432px,62px)}}";
+    `.w{animation:on .6s backwards}@keyframes on{from{fill:${scene.off}}}` +
+    ".t{animation:on .6s backwards,dim 6s 3s infinite}@keyframes dim{0%,93%,100%{opacity:1}96%{opacity:.3}}" +
+    ".b{animation:blink 2.8s infinite}@keyframes blink{50%{opacity:.25}}" +
+    ".g{animation:glow 2.4s .4s backwards}@keyframes glow{from{opacity:0}}";
   const count = projects.length === 1 ? "1 project" : `${projects.length} projects`;
   return drawing.svg({ height: HEIGHT, label: `${merged} pull requests by ${login} merged into ${count}`, css, defs, body });
 }

@@ -213,12 +213,22 @@ export interface SyncStatus {
 
 /* Profile card ----------------------------------------------------------- */
 
+/** A merged PR as kept for the card. */
+export interface RecentMerge {
+  number: number;
+  title: string;
+  url: string;
+  mergedAt: string;
+}
+
 export interface CardSettings {
   /** Only then can anyone else see the card. */
   isEnabled: boolean;
   includesOwnRepos: boolean;
   /** Every repo with a merged PR, most merged first. */
   projects: { id: string; name: string; merged: number; isOwn: boolean; isHidden: boolean }[];
+  /** Where the rows of the card lead, in their order. */
+  links: string[];
 }
 
 /** Never carries a token. */

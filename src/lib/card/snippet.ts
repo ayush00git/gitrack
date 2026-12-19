@@ -1,5 +1,5 @@
 /** How many merged PRs a card lists. The snippet people paste has this many links, so it can't shrink. */
-export const MERGES = 4;
+export const MERGES = 5;
 
 /** What people paste into their README. It never has to change: images and links follow the data. */
 export function cardSnippet(origin: string, login: string): string {

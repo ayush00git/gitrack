@@ -42,26 +42,24 @@ export async function loadCard(db: Database, owner: CardOwner): Promise<CardData
   const shown = rows.filter(
     (row) => !row.isHiddenOnCard && (includesOwnRepos || !isOwnRepo(row.nameWithOwner, owner.login)),
   );
-  const projects = shown.map((row) => ({
-    name: row.nameWithOwner,
-    merged: row.mergedPulls,
-    mergedAt: row.lastMergedAt?.getTime() ?? 0,
-    latest:
-      row.lastMergedNumber !== null && row.lastMergedTitle !== null && row.lastMergedUrl !== null
-        ? { number: row.lastMergedNumber, title: row.lastMergedTitle, url: row.lastMergedUrl }
-        : null,
-  }));
-  const recent = projects
-    .flatMap(({ latest, ...project }) => (latest ? [{ ...project, latest }] : []))
-    .sort((a, b) => b.mergedAt - a.mergedAt)
-    .slice(0, MERGES);
+  const projects = shown.map((row) => ({ name: row.nameWithOwner, merged: row.mergedPulls }));
+  const recent = shown
+    .flatMap((row) => row.recentMerges.map((merge) => ({ project: row.nameWithOwner, ...merge })))
+    .sort((a, b) => b.mergedAt.localeCompare(a.mergedAt))
+    .slice(0, MERGES)
+    .map(({ project, number, title, url }) => ({ project, number, title, url }));
   return { login: owner.login, projects, recent };
 }
 
 export async function loadCardSettings(db: Database, owner: CardOwner): Promise<CardSettings> {
-  const [settings, rows] = await Promise.all([readSettings(db, owner.id), mergedRepos(db, owner.id)]);
+  const [settings, rows, { recent }] = await Promise.all([
+    readSettings(db, owner.id),
+    mergedRepos(db, owner.id),
+    loadCard(db, owner),
+  ]);
   return {
     ...settings,
+    links: recent.map(({ url }) => url),
     projects: rows.map((row) => ({
       id: row.githubId,
       name: row.nameWithOwner,

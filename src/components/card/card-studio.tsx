@@ -34,11 +34,15 @@ export function CardStudio({ login, origin }: { login: string; origin: string })
     queryFn: ({ signal }) => apiFetch<CardSettings>("/api/card", { signal }),
   });
   const save = useMutation({
-    mutationFn: ({ isEnabled, includesOwnRepos, ...settings }: CardSettings) =>
+    mutationFn: (settings: CardSettings) =>
       apiFetch<CardSettings>("/api/card", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isEnabled, includesOwnRepos, hiddenIds: hiddenIdsOf({ isEnabled, includesOwnRepos, ...settings }) }),
+        body: JSON.stringify({
+          isEnabled: settings.isEnabled,
+          includesOwnRepos: settings.includesOwnRepos,
+          hiddenIds: hiddenIdsOf(settings),
+        }),
       }),
     onSuccess: (saved) => queryClient.setQueryData(queryKeys.card, saved),
   });
@@ -66,7 +70,7 @@ export function CardStudio({ login, origin }: { login: string; origin: string })
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="rise">
-          <CardPreview theme={theme} version={card.dataUpdatedAt} />
+          <CardPreview theme={theme} version={card.dataUpdatedAt} links={card.data.links} />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <SegmentedControl aria-label="Preview" onChange={(index) => setTheme(THEMES[index]!.value)}>
               {THEMES.map(({ value, label, icon }) => (

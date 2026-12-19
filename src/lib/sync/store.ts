@@ -24,7 +24,6 @@ function uniqueById<T extends { githubId: string }>(rows: T[]): T[] {
 
 /** Set by the user and by finished syncs, never by what GitHub returns. */
 const OWN_REPO_COLUMNS = ["isSelected", "syncedThrough", "isHiddenOnCard"];
-const LAST_MERGED_COLUMNS = ["lastMergedNumber", "lastMergedTitle", "lastMergedUrl", "lastMergedAt"];
 const TOTAL_COLUMNS = [
   "openPulls",
   "mergedPulls",
@@ -32,7 +31,7 @@ const TOTAL_COLUMNS = [
   "openIssues",
   "closedIssues",
   "lastContributionAt",
-  ...LAST_MERGED_COLUMNS,
+  "recentMerges",
 ];
 
 /** With totals, when the rows come from the scan of all contributions. */
@@ -92,10 +91,7 @@ export async function clearOtherTotals(tx: Transaction, userId: string, foundIds
       openIssues: 0,
       closedIssues: 0,
       lastContributionAt: null,
-      lastMergedNumber: null,
-      lastMergedTitle: null,
-      lastMergedUrl: null,
-      lastMergedAt: null,
+      recentMerges: [],
     })
     .where(and(eq(repos.userId, userId), foundIds.length > 0 ? notInArray(repos.githubId, foundIds) : undefined));
 }

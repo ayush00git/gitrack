@@ -20,6 +20,7 @@ import type {
   LinkedRef,
   Mergeable,
   PullRequestState,
+  RecentMerge,
   ReviewState,
   SyncErrorCode,
   SyncPhase,
@@ -83,11 +84,8 @@ export const repos = pgTable(
     openIssues: integer("open_issues").notNull().default(0),
     closedIssues: integer("closed_issues").notNull().default(0),
     lastContributionAt: at("last_contribution_at"),
-    /* The user's latest merged PR here, for their profile card. */
-    lastMergedNumber: integer("last_merged_number"),
-    lastMergedTitle: text("last_merged_title"),
-    lastMergedUrl: text("last_merged_url"),
-    lastMergedAt: at("last_merged_at"),
+    /** The user's latest few merged PRs here, newest first, for their profile card. */
+    recentMerges: jsonb("recent_merges").$type<RecentMerge[]>().notNull().default([]),
     /** The user doesn't want this repo on their card. */
     isHiddenOnCard: boolean("is_hidden_on_card").notNull().default(false),
     /** Set when GitHub no longer returns the repo (deleted or made private). */
