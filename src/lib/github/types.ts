@@ -22,6 +22,11 @@ export interface DiscoveredNode {
   updatedAt: string;
   author: { databaseId?: number | null } | null;
   repository: RepoNode;
+  /* Only on PRs. */
+  number?: number;
+  title?: string;
+  url?: string;
+  mergedAt?: string | null;
 }
 
 export interface HistoryCountsResult {

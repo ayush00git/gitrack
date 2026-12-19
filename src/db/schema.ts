@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -42,7 +43,7 @@ export const users = pgTable("users", {
   name: text("name"),
   avatarUrl: text("avatar_url").notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
-});
+}, (t) => [index("users_login_idx").on(sql`lower(${t.login})`)]);
 
 /** Tokens live apart from `users` so that ordinary user reads never load them. */
 export const githubTokens = pgTable("github_tokens", {
@@ -82,6 +83,13 @@ export const repos = pgTable(
     openIssues: integer("open_issues").notNull().default(0),
     closedIssues: integer("closed_issues").notNull().default(0),
     lastContributionAt: at("last_contribution_at"),
+    /* The user's latest merged PR here, for their profile card. */
+    lastMergedNumber: integer("last_merged_number"),
+    lastMergedTitle: text("last_merged_title"),
+    lastMergedUrl: text("last_merged_url"),
+    lastMergedAt: at("last_merged_at"),
+    /** The user doesn't want this repo on their card. */
+    isHiddenOnCard: boolean("is_hidden_on_card").notNull().default(false),
     /** Set when GitHub no longer returns the repo (deleted or made private). */
     unavailableAt: at("unavailable_at"),
   },
@@ -170,6 +178,16 @@ export const issues = pgTable(
     index("issues_user_repo_idx").on(t.userId, t.repoGithubId),
   ],
 );
+
+/** The card a user can put on their GitHub profile. Without a row, or disabled, nothing is public. */
+export const cards = pgTable("cards", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  isEnabled: boolean("is_enabled").notNull().default(false),
+  /** Whether merges into the user's own repos count too. */
+  includesOwnRepos: boolean("includes_own_repos").notNull().default(false),
+});
 
 /**
  * One row per user, doubling as the sync lock. A sync owns the row while

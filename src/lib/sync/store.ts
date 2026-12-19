@@ -23,8 +23,17 @@ function uniqueById<T extends { githubId: string }>(rows: T[]): T[] {
 }
 
 /** Set by the user and by finished syncs, never by what GitHub returns. */
-const OWN_REPO_COLUMNS = ["isSelected", "syncedThrough"];
-const TOTAL_COLUMNS = ["openPulls", "mergedPulls", "closedPulls", "openIssues", "closedIssues", "lastContributionAt"];
+const OWN_REPO_COLUMNS = ["isSelected", "syncedThrough", "isHiddenOnCard"];
+const LAST_MERGED_COLUMNS = ["lastMergedNumber", "lastMergedTitle", "lastMergedUrl", "lastMergedAt"];
+const TOTAL_COLUMNS = [
+  "openPulls",
+  "mergedPulls",
+  "closedPulls",
+  "openIssues",
+  "closedIssues",
+  "lastContributionAt",
+  ...LAST_MERGED_COLUMNS,
+];
 
 /** With totals, when the rows come from the scan of all contributions. */
 export async function upsertRepos(tx: Transaction, userId: string, rows: RepoRow[], withTotals = false): Promise<void> {
@@ -76,7 +85,18 @@ export async function markUnavailable(tx: Transaction, table: MarkableTable, use
 export async function clearOtherTotals(tx: Transaction, userId: string, foundIds: string[]): Promise<void> {
   await tx
     .update(repos)
-    .set({ openPulls: 0, mergedPulls: 0, closedPulls: 0, openIssues: 0, closedIssues: 0, lastContributionAt: null })
+    .set({
+      openPulls: 0,
+      mergedPulls: 0,
+      closedPulls: 0,
+      openIssues: 0,
+      closedIssues: 0,
+      lastContributionAt: null,
+      lastMergedNumber: null,
+      lastMergedTitle: null,
+      lastMergedUrl: null,
+      lastMergedAt: null,
+    })
     .where(and(eq(repos.userId, userId), foundIds.length > 0 ? notInArray(repos.githubId, foundIds) : undefined));
 }
 

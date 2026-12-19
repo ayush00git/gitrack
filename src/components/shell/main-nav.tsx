@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/pulls", label: "Pulls", fullLabel: "Pull requests" },
   { href: "/issues", label: "Issues" },
   { href: "/repositories", label: "Repos", fullLabel: "Repositories" },
+  { href: "/card", label: "Card", fullLabel: "Profile card" },
 ];
 
 /** A page below a section, such as one repository, still marks the section. */
@@ -20,14 +21,14 @@ export function MainNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Main">
-      <ul className="-mx-3 flex md:mx-0">
+      <ul className="-mx-2.5 flex sm:-mx-3 md:mx-0">
         {ITEMS.map(({ href, label, fullLabel }) => (
           <li key={href}>
             <Link
               href={href}
               aria-label={fullLabel}
               aria-current={isCurrent(href, pathname)}
-              className="flex h-9 items-center rounded-full px-3 text-base text-fg-muted hover:text-fg hover:no-underline aria-[current]:font-semibold aria-[current]:text-fg"
+              className="flex h-9 items-center rounded-full px-2.5 text-base sm:px-3 text-fg-muted hover:text-fg hover:no-underline aria-[current]:font-semibold aria-[current]:text-fg"
             >
               {label}
             </Link>

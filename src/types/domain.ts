@@ -211,6 +211,16 @@ export interface SyncStatus {
   warnings: SyncWarning[];
 }
 
+/* Profile card ----------------------------------------------------------- */
+
+export interface CardSettings {
+  /** Only then can anyone else see the card. */
+  isEnabled: boolean;
+  includesOwnRepos: boolean;
+  /** Every repo with a merged PR, most merged first. */
+  projects: { id: string; name: string; merged: number; isOwn: boolean; isHidden: boolean }[];
+}
+
 /** Never carries a token. */
 export interface CurrentUser {
   id: string;

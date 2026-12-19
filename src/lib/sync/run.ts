@@ -370,6 +370,13 @@ async function discoverRepos(context: SyncContext, login: string) {
     };
     if (kind === "issue") row[node.state === "OPEN" ? "openIssues" : "closedIssues"]++;
     else row[node.state === "OPEN" ? "openPulls" : node.state === "MERGED" ? "mergedPulls" : "closedPulls"]++;
+    const mergedAt = node.mergedAt ? new Date(node.mergedAt) : null;
+    if (mergedAt && (!row.lastMergedAt || mergedAt > row.lastMergedAt)) {
+      row.lastMergedAt = mergedAt;
+      row.lastMergedNumber = node.number;
+      row.lastMergedTitle = node.title;
+      row.lastMergedUrl = node.url;
+    }
     if (!row.lastContributionAt || updatedAt > row.lastContributionAt) row.lastContributionAt = updatedAt;
     found.set(node.repository.id, row);
   }
@@ -412,7 +419,7 @@ async function discoverRepos(context: SyncContext, login: string) {
 /** Does what the run is for. Returns whether any items were fetched. */
 async function perform(context: SyncContext, login: string): Promise<boolean> {
   const { db, run } = context;
-  if (run.reason === "discover" || !run.discoveredAt) await discoverRepos(context, login);
+  if (run.reason === "discover" || run.reason === "card" || !run.discoveredAt) await discoverRepos(context, login);
 
   let hasFetched = false;
   if (run.reason === "older") {

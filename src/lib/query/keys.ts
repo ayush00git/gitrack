@@ -11,6 +11,7 @@ export const queryKeys = {
   contributedRepos: ["data", "contributed-repos"] as const,
   repository: (name: string) => ["data", "repository", name.toLowerCase()] as const,
   repoNames: ["data", "repo-names"] as const,
+  card: ["data", "card"] as const,
   palette: ["data", "palette"] as const,
   sync: ["sync"] as const,
 };

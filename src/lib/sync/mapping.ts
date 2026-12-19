@@ -13,7 +13,8 @@ import type { ActivityKind, LinkedRef, ReviewState } from "@/types/domain";
 export type RepoRow = Omit<typeof repos.$inferInsert, "userId">;
 export type RepoTotals = Required<
   Pick<RepoRow, "openPulls" | "mergedPulls" | "closedPulls" | "openIssues" | "closedIssues" | "lastContributionAt">
->;
+> &
+  Pick<RepoRow, "lastMergedNumber" | "lastMergedTitle" | "lastMergedUrl" | "lastMergedAt">;
 export type PullRequestRow = Omit<typeof pullRequests.$inferInsert, "userId">;
 export type IssueRow = Omit<typeof issues.$inferInsert, "userId">;
 

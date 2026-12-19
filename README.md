@@ -9,6 +9,7 @@ gitrack is read-only: it never changes anything on GitHub. It isn't affiliated w
 - **Choose your repositories:** after signing in you see every public repository where you've opened a pull request or an issue. Tick the ones you want; gitrack loads nothing else. You can change them any time under Repositories.
 - **Inbox:** opens with one sentence, such as "5 need you, 4 waiting, and 9 merged". Below it, every repository with open pull requests is a block in the colour of its state, listing them with the reason in plain words. Click a block for everything in that repository.
 - **Pull requests and Issues:** everything in the chosen repositories, with search, filters and sorting kept in the URL, so you can bookmark a view. More loads as you scroll.
+- **Profile card:** your merged pull requests as a city for your GitHub profile. Every project is a building, every merge a lit window, and the latest ones are links below it. Off until you switch it on.
 - **Cmd/Ctrl+K:** jump to any pull request, issue or repository.
 - **Sync:** starts with the last 3 months, newest first. **Load 3 more months**, at the end of every list, goes further back. After that it fetches only what changed: when you open the app with data older than five minutes, when you return to the tab, or when you press the refresh button.
 
@@ -95,8 +96,17 @@ Pages read only from PostgreSQL. A sync copies data from GitHub's GraphQL API in
 | `src/db`, `drizzle` | Schema and migrations |
 | `src/components`, `src/app` | Interface, pages and API routes |
 
+### The profile card
+
+People paste a snippet from the Card page into their README once. Its images (`/card/<login>/…`) and links (`/card/<login>/open/<n>`) are drawn from the current data, so the snippet never changes. GitHub allows one link per image, which is why each merged pull request is an image of its own.
+
+Viewing a card refreshes its numbers when they are older than about a day, using its owner's own GitHub access. Images are cached for half an hour, and GitHub keeps its own copy for a while too.
+
+The code is in `src/lib/card`. Letters are drawn as outlines because such images can't load fonts; `node scripts/build-card-glyphs.mjs` creates them from Bricolage Grotesque (SIL Open Font License).
+
 ### Privacy and security
 
+- Profile cards are the only thing other people can see, and only of users who switched theirs on.
 - Sign-in asks for the `read:user` scope only.
 - Access tokens are encrypted with AES-256-GCM before they're stored, and each is bound to its user. They're never sent to the browser or logged. The session cookie holds only an internal user id.
 - Every query is limited to the signed-in user.

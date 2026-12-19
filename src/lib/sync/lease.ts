@@ -1,15 +1,18 @@
 import "server-only";
 import { and, eq, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { AUTO_SYNC_AFTER_MS, HISTORY_MONTHS, STALE_HEARTBEAT_SECONDS } from "./constants";
+import { AUTO_SYNC_AFTER_MS, CARD_REFRESH_HOURS, HISTORY_MONTHS, STALE_HEARTBEAT_SECONDS } from "./constants";
 import type { Database } from "@/db/client";
 import { repos, syncStates, users } from "@/db/schema";
 import type { GitHubError } from "@/lib/github/errors";
 import type { SyncPhase, SyncWarning } from "@/types/domain";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-/** "discover" only refreshes the list of repos; "older" goes one step further back. */
-export type SyncReason = "stale" | "manual" | "older" | "discover";
+/**
+ * "discover" only refreshes the list of repos; "older" goes one step further back.
+ * "card" is like "discover", for a profile card that was viewed, and runs at most once a day.
+ */
+export type SyncReason = "stale" | "manual" | "older" | "discover" | "card";
 
 /** One sync of one user. It may only write while sync_states still names this run. */
 export interface SyncRun {
@@ -53,6 +56,15 @@ const isDue = or(
   ),
 );
 
+/**
+ * Anyone can view a card, so this alone decides how often that may cost the user a sync:
+ * once a day, or once an hour while it keeps failing.
+ */
+const isCardDue = and(
+  or(isNull(syncStates.discoveredAt), olderThan(syncStates.discoveredAt, CARD_REFRESH_HOURS * 3_600)),
+  or(isNull(syncStates.lastAttemptAt), olderThan(syncStates.lastAttemptAt, 3_600)),
+);
+
 /** Repos were chosen that no sync has covered yet. After an error the normal pause applies. */
 const hasPendingRepos = (userId: string) =>
   and(
@@ -89,6 +101,7 @@ export async function acquireLease(db: Database, userId: string, reason: SyncRea
         setWhere: and(
           or(isDead, and(isNotRunning, reason === "stale" ? or(isDue, hasPendingRepos(userId)) : undefined)),
           reason === "older" ? isNotNull(syncStates.historySince) : undefined,
+          reason === "card" ? isCardDue : undefined,
           or(isNull(syncStates.retryAt), lt(syncStates.retryAt, sql`now()`)),
         ),
       })

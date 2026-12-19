@@ -127,6 +127,7 @@ fragment DiscoveredFields on ${type} {
   id
   state
   updatedAt
+  ${type === "PullRequest" ? "number title url mergedAt" : ""}
   author { ... on User { databaseId } }
   repository { ...RepoFields }
 }
