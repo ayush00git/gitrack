@@ -1,4 +1,4 @@
-import { type CardTheme, createRandom, Drawing, measure, PALETTES, round, WIDTH } from "./drawing";
+import { type CardTheme, createRandom, Drawing, measure, PALETTES, round, shorten, WIDTH } from "./drawing";
 import { type CardData, type CardProject, projectName } from "./types";
 
 const HEIGHT = 440;
@@ -6,10 +6,12 @@ const GROUND = 366;
 /** No spire reaches above this, to leave room for its label. */
 const SKY = 92;
 const MAX_BUILDINGS = 26;
-/** Fewer look like a village, so dark buildings fill up the rest. */
-const MIN_BUILDINGS = 18;
 const MAX_LIT = 100;
+/** In a small city every building has its name. In a big one only the tallest have room. */
+const SMALL_CITY = 12;
 const LABELS = 4;
+/** A few buildings grow a little, and then stand further apart. */
+const MAX_SCALE = 1.5;
 
 const WINDOW_PITCH = 10;
 const FLOOR = 13;
@@ -32,7 +34,7 @@ const SCENES = {
 type Crown = "spire" | "slant" | "mast" | "step" | "fin" | "flat";
 
 interface Building {
-  project: CardProject | null;
+  project: CardProject;
   /** From the top down: windows per floor, and floors. */
   tiers: [columns: number, floors: number][];
   crown: Crown;
@@ -75,9 +77,6 @@ function planCity(projects: CardProject[], unit: number, colors: readonly string
     return { project, ...shape, lit, color: colors[index % colors.length]! };
   });
   const city = buildings.slice(LABELS);
-  for (let index = buildings.length; index < MIN_BUILDINGS; index++) {
-    city.push({ project: null, ...design(1, index), lit: 0, color: "" });
-  }
   for (let index = city.length - 1; index > 0; index--) {
     const other = Math.floor(random() * (index + 1));
     [city[index], city[other]] = [city[other]!, city[index]!];
@@ -175,15 +174,17 @@ export function drawSkyline({ login, projects }: CardData, theme: CardTheme): st
 
   const city = planCity(projects, unit, scene.lit, random);
   const widthOf = ({ tiers }: Building) => Math.max(...tiers.map(([columns]) => columns)) * WINDOW_PITCH + MARGIN;
-  const scale = (WIDTH - GAP * city.length) / city.reduce((total, building) => total + widthOf(building), 0);
+  const widths = city.reduce((total, building) => total + widthOf(building), 0);
+  const scale = Math.min(MAX_SCALE, (WIDTH - GAP * city.length) / widths);
+  const gap = (WIDTH - widths * scale) / (city.length + 1);
   const floorsOf = ({ tiers }: Building) => tiers.reduce((total, [, floors]) => total + floors, 0);
-  const floor = Math.min(FLOOR, (GROUND - SKY - 84) / Math.max(...city.map(floorsOf)));
+  const floor = Math.min(FLOOR, (GROUND - SKY - 84) / Math.max(1, ...city.map(floorsOf)));
   const pitch = WINDOW_PITCH * scale;
 
   let walls = "";
   let windows = "";
   let glow = "";
-  let left = 0;
+  let left = gap;
   let order = 0;
   const boxes: (Box & { building: Building; roof: number })[] = [];
   for (const building of city) {
@@ -198,7 +199,7 @@ export function drawSkyline({ login, projects }: CardData, theme: CardTheme): st
     let top = GROUND - heights.reduce((sum, height) => sum + height, 0);
     const roof = top;
     const topWidth = (tiers[0]![0] * WINDOW_PITCH + MARGIN) * scale;
-    const onRoof = drawCrown(crown, center, roof, topWidth, scene, (project?.merged ?? 0) > 2);
+    const onRoof = drawCrown(crown, center, roof, topWidth, scene, project.merged > 2);
     walls += onRoof.svg;
     let index = 0;
     tiers.forEach(([columns, floors], tier) => {
@@ -223,7 +224,7 @@ export function drawSkyline({ login, projects }: CardData, theme: CardTheme): st
       top += heights[tier]!;
     });
     boxes.push({ building, roof: roof - onRoof.height, left, right: left + width, top: roof - onRoof.height, bottom: GROUND });
-    left += width + GAP;
+    left += width + gap;
   }
 
   const caption =
@@ -236,18 +237,25 @@ export function drawSkyline({ login, projects }: CardData, theme: CardTheme): st
   // Names and counts for the biggest, where there is room above the roof.
   let labels = "";
   const taken: Box[] = [{ left: 0, right: measure(caption, 16, "medium") + 8, top: 0, bottom: 72 }];
-  const biggest = boxes.filter(({ building }) => building.project).sort((a, b) => b.building.lit - a.building.lit);
-  for (const { building, roof, left: wallLeft, right: wallRight } of biggest.slice(0, LABELS)) {
-    const { name, merged: count } = building.project!;
+  const isSmall = city.length <= SMALL_CITY;
+  const biggest = [...boxes].sort((a, b) => b.building.lit - a.building.lit);
+  for (const { building, roof, left: wallLeft, right: wallRight } of biggest.slice(0, isSmall ? SMALL_CITY : LABELS)) {
+    const { name, merged: count } = building.project;
     const title = projectName(name);
-    const width = Math.max(measure(title, 15), 70);
-    const center = Math.min(WIDTH - width / 2, Math.max(width / 2, (wallLeft + wallRight) / 2));
-    const box = { left: center - width / 2 - 4, right: center + width / 2 + 4, top: roof - 42, bottom: roof - 4 };
-    if (width > 260 || [...taken, ...boxes].some((other) => overlaps(box, other))) continue;
-    taken.push(box);
+    const middle = (wallLeft + wallRight) / 2;
+    const place = (text: string) => {
+      const width = Math.max(measure(text, 15), 56);
+      const center = Math.min(WIDTH - width / 2, Math.max(width / 2, middle));
+      return { text, center, width, left: center - width / 2 - 3, right: center + width / 2 + 3, top: roof - 42, bottom: roof - 4 };
+    };
+    const isFree = (box: Box) => ![...taken, ...boxes].some((other) => overlaps(box, other));
+    // The whole name if there is room, or else as much as fits above its own building.
+    const label = [place(title), place(shorten(title, wallRight - wallLeft + gap * 0.8, 15))].find(isFree);
+    if (!label || label.width > 260) continue;
+    taken.push(label);
     const accent = accents[(scene.lit as readonly string[]).indexOf(building.color)] ?? ink;
-    labels += drawing.text(title, center, roof - 26, { size: 15, fill: ink, align: "middle" });
-    labels += drawing.text(`${count.toLocaleString("en")} merged`, center, roof - 8, { size: 13, fill: accent, weight: "medium", align: "middle" });
+    labels += drawing.text(label.text, label.center, roof - 26, { size: 15, fill: ink, align: "middle" });
+    labels += drawing.text(`${count.toLocaleString("en")} merged`, label.center, roof - 8, { size: 13, fill: accent, weight: "medium", align: "middle" });
   }
 
   let ripples = "";
